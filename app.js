@@ -1136,7 +1136,15 @@ function renderScene(ctx, canvasW, canvasH, startRow, endRow, opts = {}) {
 
     const imgW = img.naturalWidth || img.width || 1;
     const imgH = img.naturalHeight || img.height || 1;
-    const aspect = sp.model.aspect || (imgW / Math.max(1, imgH));
+    const manifestMatchesDim =
+      sp.model.w && sp.model.h &&
+      sp.model.w === imgW && sp.model.h === imgH;
+    const [sx, sy, sw, sh] = (manifestMatchesDim && sp.model.crop)
+      ? sp.model.crop
+      : [0, 0, imgW, imgH];
+    const aspect = (manifestMatchesDim && sp.model.aspect)
+      ? sp.model.aspect
+      : (sw / Math.max(1, sh));
     let drawH = maxBirdH;
     let drawW = drawH * aspect;
     if (drawW > maxBirdW) {
@@ -1199,8 +1207,7 @@ function renderScene(ctx, canvasW, canvasH, startRow, endRow, opts = {}) {
     ctx.fill();
     ctx.restore();
 
-    // Draw exact trimmed sub-rect of figurine (zero bottom transparent gap!)
-    const [sx, sy, sw, sh] = sp.model.crop || [0, 0, imgW, imgH];
+    // Draw exact trimmed sub-rect of figurine (zero bottom transparent gap; auto-falls back to full image if replaced without rebuilding manifest!)
     ctx.save();
     if (sp.flipX) {
       ctx.translate(drawX + finalW, drawY);

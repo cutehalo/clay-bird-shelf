@@ -192,7 +192,6 @@ const state = {
   hoverProgress: new Map(),
   rafId: null,
   repaintScheduled: false,
-  inspectTargetId: null,
 };
 
 const imagePool = new ImagePool(8);
@@ -262,18 +261,6 @@ const el = {
   expPlates: document.getElementById("expPlates"),
   exportProgress: document.getElementById("exportProgress"),
   btnConfirmExport: document.getElementById("btnConfirmExport"),
-
-  // Inspect modal
-  inspectModal: document.getElementById("inspectModal"),
-  inspectImg: document.getElementById("inspectImg"),
-  inspectEmpty: document.getElementById("inspectEmpty"),
-  inspectName: document.getElementById("inspectName"),
-  inspectSub: document.getElementById("inspectSub"),
-  inspectOffset: document.getElementById("inspectOffset"),
-  inspectScale: document.getElementById("inspectScale"),
-  inspectFlip: document.getElementById("inspectFlip"),
-  btnInspectRemove: document.getElementById("btnInspectRemove"),
-  btnInspectEdit: document.getElementById("btnInspectEdit"),
 };
 
 let toastTimer = null;
@@ -1118,7 +1105,7 @@ function renderScene(ctx, canvasW, canvasH, startRow, endRow, opts = {}) {
 function paintHoverCard(ctx, birdRect, sp, canvasW) {
   const title = sp.cnName;
   const sub = sp.sciName ? sp.sciName : (sp.model ? "预置粘土模型库" : "暂无对应模型");
-  const foot = "点击放大检视 · 可在微调模式对齐与缩放";
+  const foot = "可在「位置微调模式」调整位置与缩放";
 
   ctx.save();
   ctx.font = '700 13px "PingFang SC", "Microsoft YaHei UI", sans-serif';
@@ -1392,12 +1379,6 @@ el.canvas.addEventListener("pointerdown", (ev) => {
     }
     return;
   }
-
-  // Browse mode -> open close-up inspect modal
-  const hit = hitTestSpecies(pt);
-  if (hit) {
-    openInspectModal(hit.sp);
-  }
 });
 
 el.canvas.addEventListener("pointermove", (ev) => {
@@ -1453,7 +1434,7 @@ el.canvas.addEventListener("pointermove", (ev) => {
   const newId = hit ? hit.sp.id : null;
   if (newId !== state.hoveredId) {
     state.hoveredId = newId;
-    el.canvas.style.cursor = newId ? "pointer" : "default";
+    el.canvas.style.cursor = "default";
     ensureHoverAnimating();
   }
 });
@@ -1992,51 +1973,6 @@ el.btnConfirmExport.addEventListener("click", async () => {
   } finally {
     el.btnConfirmExport.disabled = false;
     el.exportProgress.classList.add("hidden");
-  }
-});
-
-// ---- Modal 3: Close-Up Specimen Inspect ----
-
-function openInspectModal(sp) {
-  state.inspectTargetId = sp.id;
-  el.inspectName.textContent = sp.cnName;
-  el.inspectSub.textContent = sp.sciName
-    ? `${sp.sciName} · ${sp.model ? sp.model.file : ""}`
-    : (sp.model ? `模型文件：${sp.model.file}` : "暂无对应粘土模型");
-  el.inspectOffset.textContent = `X:${(sp.offsetX * 100 >= 0 ? "+" : "") + (sp.offsetX * 100).toFixed(1)}%  Y:${
-    (sp.offsetY * 100 >= 0 ? "+" : "") + (sp.offsetY * 100).toFixed(1)
-  }%`;
-  el.inspectScale.textContent = `${Math.round(sp.customScale * 100)}%`;
-  el.inspectFlip.textContent = sp.flipX ? "已镜像" : "默认";
-
-  if (sp.model) {
-    el.inspectImg.src = encodeURI(sp.model.file);
-    el.inspectImg.style.transform = sp.flipX ? "scaleX(-1)" : "";
-    el.inspectImg.classList.remove("hidden");
-    el.inspectEmpty.classList.add("hidden");
-  } else {
-    el.inspectImg.classList.add("hidden");
-    el.inspectEmpty.classList.remove("hidden");
-  }
-  openModal(el.inspectModal);
-}
-
-el.btnInspectRemove.addEventListener("click", () => {
-  if (!state.inspectTargetId) return;
-  state.items = state.items.filter((s) => s.id !== state.inspectTargetId);
-  closeModal(el.inspectModal);
-  updateBadges();
-  resizeCanvasToContent();
-  schedulePaint();
-  showToast("已从当前展架移出");
-});
-
-el.btnInspectEdit.addEventListener("click", () => {
-  const id = state.inspectTargetId;
-  closeModal(el.inspectModal);
-  if (id) {
-    state.selectedId = id;
-    setEditMode(true);
   }
 });
 

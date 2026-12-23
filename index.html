@@ -210,38 +210,6 @@
     </div>
   </div>
 
-  <!-- Modal 3: Museum Close-Up Inspect -->
-  <div id="inspectModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="inspectTitle">
-    <div class="modal-card modal-sm">
-      <div class="modal-header">
-        <h2 id="inspectTitle">粘土标本检视</h2>
-        <button class="modal-close" data-close="inspectModal" type="button" aria-label="关闭">×</button>
-      </div>
-      <div class="modal-body">
-        <div class="inspect-stage">
-          <img id="inspectImg" alt="粘土标本" />
-          <span id="inspectEmpty" class="hidden">暂无对应粘土模型文件</span>
-        </div>
-        <div class="inspect-meta">
-          <div id="inspectName" class="inspect-name">仓鸮</div>
-          <div id="inspectSub" class="inspect-sub">预置模型库</div>
-        </div>
-        <div class="inspect-stats">
-          <div><span class="k">位置偏移</span><strong id="inspectOffset">X:0.0% Y:0.0%</strong></div>
-          <div><span class="k">缩放比例</span><strong id="inspectScale">100%</strong></div>
-          <div><span class="k">镜像翻转</span><strong id="inspectFlip">否</strong></div>
-        </div>
-      </div>
-      <div class="modal-footer inspect-footer">
-        <button id="btnInspectRemove" class="btn btn-danger-soft" type="button">从当前架子移出</button>
-        <div class="inline-btns">
-          <button id="btnInspectEdit" class="btn btn-teal-outline" type="button">去微调位置</button>
-          <button class="btn" data-close="inspectModal" type="button">关闭</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
   <!-- Toast Notification -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 

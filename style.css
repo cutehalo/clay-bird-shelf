@@ -125,6 +125,27 @@ body {
   min-width: 50px;
 }
 
+.ctrl-select {
+  background: #ffffff;
+  border: 1px solid #d8cebf;
+  border-radius: 7px;
+  padding: 4px 8px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-main);
+  cursor: pointer;
+  outline: none;
+}
+
+.ctrl-select:hover {
+  border-color: #c3b39d;
+}
+
+.ctrl-select:focus {
+  border-color: var(--pine);
+}
+
 input[type="range"] {
   accent-color: var(--pine);
   cursor: pointer;

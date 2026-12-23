@@ -143,7 +143,8 @@ class ImagePool {
 
 const state = {
   shelfImg: null,
-  manifestModels: [], // [{name, file, w, h, crop, aspect, base_x0, base_x1, base_center}]
+  manifestModels: [], // [{name, cn, order, family, taxon_idx, file, w, h, crop, aspect, base_x0, base_x1, base_center}]
+  manifestOrders: [], // canonical order sequence from manifest
   nameToSci: new Map(),
   exactMap: new Map(),
   normMap: new Map(),
@@ -152,7 +153,10 @@ const state = {
   repoOffsets: {},    // loaded from data/clay_offsets.json
   localOffsets: {},   // persisted in localStorage (overrides repoOffsets)
 
-  items: [],          // current displayed species list
+  baseItems: [],      // unfiltered species list (full library or pasted checklist)
+  items: [],          // filtered + sorted displayed species list
+  selectedOrder: "ALL",
+  sortMode: "order_taxon",
   isFiltered: false,
   lastChecklistText: "",
   cols: 7,
@@ -212,6 +216,8 @@ const el = {
   btnExport: document.getElementById("btnExport"),
   btnClear: document.getElementById("btnClear"),
 
+  orderFilter: document.getElementById("orderFilter"),
+  sortSelect: document.getElementById("sortSelect"),
   colsSlider: document.getElementById("colsSlider"),
   colsVal: document.getElementById("colsVal"),
   chkPlates: document.getElementById("chkPlates"),
@@ -343,7 +349,7 @@ function buildCleanExportOffsetsObject() {
 
 function applyOffsetsToAllItems() {
   const merged = mergedOffsetsMap();
-  for (const sp of state.items) {
+  for (const sp of state.baseItems) {
     const altKey = sp.model && sp.model.cn ? sp.model.cn : null;
     const off = getEffectiveOffset(sp.offsetKey, altKey);
     sp.offsetX = off.dx;
@@ -364,6 +370,7 @@ function savePrefs() {
         cols: state.cols,
         showNameplates: state.showNameplates,
         varySizes: state.varySizes,
+        sortMode: state.sortMode,
       })
     );
   } catch (_) {}
@@ -451,7 +458,7 @@ function matchModelByQuery(query) {
 
 // ---- Item Creation Helpers ----
 
-function makeSpeciesFromModel(model, id, displayName = null, sizeScale = 0.95, defaultFlip = false) {
+function makeSpeciesFromModel(model, id, displayName = null, sizeScale = 0.95, defaultFlip = false, origIdx = 0) {
   const offsetKey = model ? model.name : id;
   const cnFallback = model ? (model.cn || model.name) : id;
   const merged = mergedOffsetsMap();
@@ -460,8 +467,12 @@ function makeSpeciesFromModel(model, id, displayName = null, sizeScale = 0.95, d
   const hasExplicitFlip = Boolean(rawRec && "flip_x" in rawRec);
   return {
     id,
+    origIdx,
     cnName: displayName || cnFallback,
     sciName: model && model.cn && model.cn !== model.name ? model.name.replace(/_/g, " ") : "",
+    orderCn: (model && model.order) ? model.order : "未分类",
+    familyCn: (model && model.family) ? model.family : "",
+    taxonIdx: (model && typeof model.taxon_idx === "number") ? model.taxon_idx : 9999999,
     offsetKey,
     model, // null if missing-model slot
     collected: Boolean(model),
@@ -473,31 +484,107 @@ function makeSpeciesFromModel(model, id, displayName = null, sizeScale = 0.95, d
   };
 }
 
-function showEntireLibrary() {
-  state.isFiltered = false;
-  el.btnShowAll.classList.add("hidden");
-  if (state.manifestModels.length === 0) {
-    state.items = [];
-  } else if (state.manifestModels.length === 1) {
-    // Only starter owl present -> seed a rich 12-bird showcase automatically on first visit!
-    seedDemoShowcase(12);
-    return;
-  } else {
-    state.items = state.manifestModels.map((m, idx) =>
-      makeSpeciesFromModel(m, `lib_${idx}`, m.cn || m.name, 0.95, false)
-    );
+function rebuildOrderFilterOptions() {
+  const counts = new Map();
+  for (const sp of state.baseItems) {
+    const o = sp.orderCn || "未分类";
+    counts.set(o, (counts.get(o) || 0) + 1);
   }
-  state.selectedId = null;
+  const orderRank = new Map(state.manifestOrders.map((o, i) => [o, i]));
+  const presentOrders = [...counts.keys()].sort((a, b) => {
+    const ra = orderRank.has(a) ? orderRank.get(a) : 999;
+    const rb = orderRank.has(b) ? orderRank.get(b) : 999;
+    if (ra !== rb) return ra - rb;
+    return a.localeCompare(b, "zh-Hans-CN");
+  });
+
+  if (state.selectedOrder !== "ALL" && !counts.has(state.selectedOrder)) {
+    state.selectedOrder = "ALL";
+  }
+
+  el.orderFilter.innerHTML = "";
+  const allOpt = document.createElement("option");
+  allOpt.value = "ALL";
+  allOpt.textContent = `全部目 (${state.baseItems.length})`;
+  el.orderFilter.appendChild(allOpt);
+
+  for (const ord of presentOrders) {
+    const opt = document.createElement("option");
+    opt.value = ord;
+    opt.textContent = `${ord} (${counts.get(ord)})`;
+    el.orderFilter.appendChild(opt);
+  }
+  el.orderFilter.value = state.selectedOrder;
+}
+
+function applyFilterAndSort(resetScroll = false) {
+  rebuildOrderFilterOptions();
+
+  const counts = new Map();
+  for (const sp of state.baseItems) {
+    const o = sp.orderCn || "未分类";
+    counts.set(o, (counts.get(o) || 0) + 1);
+  }
+
+  let list =
+    state.selectedOrder === "ALL"
+      ? [...state.baseItems]
+      : state.baseItems.filter((sp) => (sp.orderCn || "未分类") === state.selectedOrder);
+
+  if (state.sortMode === "order_taxon") {
+    list.sort((a, b) => {
+      if (a.taxonIdx !== b.taxonIdx) return a.taxonIdx - b.taxonIdx;
+      return a.cnName.localeCompare(b.cnName, "zh-Hans-CN");
+    });
+  } else if (state.sortMode === "order_count_desc") {
+    list.sort((a, b) => {
+      const ca = counts.get(a.orderCn || "未分类") || 0;
+      const cb = counts.get(b.orderCn || "未分类") || 0;
+      if (ca !== cb) return cb - ca;
+      if (a.taxonIdx !== b.taxonIdx) return a.taxonIdx - b.taxonIdx;
+      return a.cnName.localeCompare(b.cnName, "zh-Hans-CN");
+    });
+  } else if (state.sortMode === "cn_pinyin") {
+    list.sort((a, b) => a.cnName.localeCompare(b.cnName, "zh-Hans-CN"));
+  } else {
+    list.sort((a, b) => a.origIdx - b.origIdx);
+  }
+
+  state.items = list;
+  if (state.selectedId && !state.items.some((s) => s.id === state.selectedId)) {
+    state.selectedId = state.editMode && state.items.length ? state.items[0].id : null;
+  }
   syncEditInspector();
   updateBadges();
   resizeCanvasToContent();
   schedulePaint();
-  el.viewport.scrollTop = 0;
+  if (resetScroll) {
+    el.viewport.scrollTop = 0;
+  }
+}
+
+function showEntireLibrary() {
+  state.isFiltered = false;
+  state.selectedOrder = "ALL";
+  el.btnShowAll.classList.add("hidden");
+  if (state.manifestModels.length === 0) {
+    state.baseItems = [];
+  } else if (state.manifestModels.length === 1) {
+    seedDemoShowcase(12);
+    return;
+  } else {
+    state.baseItems = state.manifestModels.map((m, idx) =>
+      makeSpeciesFromModel(m, `lib_${idx}`, m.cn || m.name, 0.95, false, idx)
+    );
+  }
+  state.selectedId = null;
+  applyFilterAndSort(true);
 }
 
 function seedDemoShowcase(count = 12) {
   if (state.manifestModels.length === 0) return;
   state.isFiltered = false;
+  state.selectedOrder = "ALL";
   el.btnShowAll.classList.toggle("hidden", state.manifestModels.length <= 1);
   const list = [];
   const onlyOne = state.manifestModels.length === 1;
@@ -506,7 +593,7 @@ function seedDemoShowcase(count = 12) {
     const [demoCn, tier] = DEMO_FALLBACK_NAMES[i % DEMO_FALLBACK_NAMES.length];
     const name = onlyOne ? demoCn : (m.cn || m.name);
     const flip = onlyOne && i % 3 === 2;
-    const sp = makeSpeciesFromModel(m, `demo_${i}`, name, tier, flip);
+    const sp = makeSpeciesFromModel(m, `demo_${i}`, name, tier, flip, i);
     if (onlyOne) sp.offsetKey = `demo_${name}`;
     const off = getEffectiveOffset(sp.offsetKey);
     sp.offsetX = off.dx;
@@ -514,34 +601,9 @@ function seedDemoShowcase(count = 12) {
     sp.customScale = off.scale;
     list.push(sp);
   }
-  state.items = list;
+  state.baseItems = list;
   state.selectedId = state.editMode && list.length ? list[0].id : null;
-  syncEditInspector();
-  updateBadges();
-  resizeCanvasToContent();
-  schedulePaint();
-}
-
-function appendDemoBirds(n = 10) {
-  if (state.manifestModels.length === 0) return;
-  const start = state.items.length;
-  const onlyOne = state.manifestModels.length === 1;
-  for (let k = 0; k < n; k++) {
-    const idx = start + k;
-    const m = state.manifestModels[idx % state.manifestModels.length];
-    const [demoCn, tier] = DEMO_FALLBACK_NAMES[idx % DEMO_FALLBACK_NAMES.length];
-    const cycle = Math.floor(idx / DEMO_FALLBACK_NAMES.length);
-    const name = onlyOne ? (cycle > 0 ? `${demoCn} #${cycle + 1}` : demoCn) : (m.cn || m.name);
-    const flip = onlyOne && idx % 3 === 2;
-    const sp = makeSpeciesFromModel(m, `extra_${idx}_${Date.now()}`, name, tier, flip);
-    state.items.push(sp);
-  }
-  updateBadges();
-  resizeCanvasToContent();
-  schedulePaint();
-  requestAnimationFrame(() => {
-    el.viewport.scrollTop = el.viewport.scrollHeight;
-  });
+  applyFilterAndSort(true);
 }
 
 // ---- Layout Geometry (Shared by Live Canvas & Offscreen Export!) ----
@@ -1104,7 +1166,11 @@ function renderScene(ctx, canvasW, canvasH, startRow, endRow, opts = {}) {
 
 function paintHoverCard(ctx, birdRect, sp, canvasW) {
   const title = sp.cnName;
-  const sub = sp.sciName ? sp.sciName : (sp.model ? "预置粘土模型库" : "暂无对应模型");
+  const taxParts = [];
+  if (sp.orderCn && sp.orderCn !== "未分类") taxParts.push(sp.orderCn);
+  if (sp.familyCn) taxParts.push(sp.familyCn);
+  if (sp.sciName) taxParts.push(sp.sciName);
+  const sub = taxParts.length > 0 ? taxParts.join(" · ") : (sp.model ? "预置粘土模型库" : "暂无对应模型");
   const foot = "可在「位置微调模式」调整位置与缩放";
 
   ctx.save();
@@ -1544,8 +1610,11 @@ window.addEventListener("keydown", (ev) => {
 // ---- UI Controls & Edit Mode Inspector ----
 
 function updateBadges() {
-  const modeTag = state.isFiltered ? "名录筛选" : "已展示";
-  el.statBadge.textContent = `${modeTag} ${state.items.length} 种 · 共 ${rowCount()} 层木架`;
+  const tags = [];
+  if (state.isFiltered) tags.push("名录筛选");
+  if (state.selectedOrder !== "ALL") tags.push(state.selectedOrder);
+  const prefix = tags.length > 0 ? tags.join(" · ") : "已展示";
+  el.statBadge.textContent = `${prefix} ${state.items.length} 种 · 共 ${rowCount()} 层木架`;
 }
 
 function setEditMode(enabled) {
@@ -1713,6 +1782,17 @@ el.offsetsFileInput.addEventListener("change", async () => {
 });
 
 // Top bar layout controls
+el.orderFilter.addEventListener("change", () => {
+  state.selectedOrder = el.orderFilter.value || "ALL";
+  applyFilterAndSort(true);
+});
+
+el.sortSelect.addEventListener("change", () => {
+  state.sortMode = el.sortSelect.value || "order_taxon";
+  savePrefs();
+  applyFilterAndSort(true);
+});
+
 el.colsSlider.addEventListener("input", () => {
   state.cols = Number(el.colsSlider.value);
   el.colsVal.textContent = `${state.cols} 只/排`;
@@ -1739,14 +1819,13 @@ el.btnShowAll.addEventListener("click", () => {
   showToast("已恢复显示预置模型库全部模型");
 });
 el.btnClear.addEventListener("click", () => {
+  state.baseItems = [];
   state.items = [];
+  state.selectedOrder = "ALL";
   state.selectedId = null;
   state.isFiltered = true;
   el.btnShowAll.classList.toggle("hidden", state.manifestModels.length === 0);
-  syncEditInspector();
-  updateBadges();
-  resizeCanvasToContent();
-  schedulePaint();
+  applyFilterAndSort(true);
 });
 
 // ---- Modal Helpers ----
@@ -1869,19 +1948,16 @@ el.btnConfirmChecklist.addEventListener("click", () => {
   pendingChecklistPairs.forEach(({ name, model }, idx) => {
     if (!model && !keepMissing) return;
     if (model) matchedCnt++;
-    nextItems.push(makeSpeciesFromModel(model, `chk_${idx}_${Date.now()}`, name, 0.95, false));
+    nextItems.push(makeSpeciesFromModel(model, `chk_${idx}_${Date.now()}`, name, 0.95, false, idx));
   });
 
-  state.items = nextItems;
+  state.baseItems = nextItems;
+  state.selectedOrder = "ALL";
   state.isFiltered = true;
   state.selectedId = state.editMode && nextItems.length ? nextItems[0].id : null;
   el.btnShowAll.classList.toggle("hidden", state.manifestModels.length === 0);
   closeModal(el.checklistModal);
-  syncEditInspector();
-  updateBadges();
-  resizeCanvasToContent();
-  schedulePaint();
-  el.viewport.scrollTop = 0;
+  applyFilterAndSort(true);
   showToast(`已按名录生成展架（展示 ${matchedCnt} 种模型）`);
 });
 
@@ -1964,7 +2040,8 @@ el.btnConfirmExport.addEventListener("click", async () => {
     const blob = await new Promise((resolve) => off.toBlob(resolve, mime, quality));
     if (!blob) throw new Error("浏览器未能生成图片数据，请尝试缩小导出层数或清晰度。");
 
-    const fname = `鸟羽集_粘土收藏架_${startRow + 1}-${endRow + 1}层.${ext}`;
+    const orderTag = state.selectedOrder !== "ALL" ? `_${state.selectedOrder}` : "";
+    const fname = `鸟羽集_粘土收藏架${orderTag}_${startRow + 1}-${endRow + 1}层.${ext}`;
     downloadBlob(blob, fname);
     closeModal(el.exportModal);
     showToast(`已导出 ${fname}（${outW}×${outH}，${(blob.size / 1024 / 1024).toFixed(2)} MB）`);
@@ -2014,6 +2091,10 @@ async function init() {
       state.varySizes = prefs.varySizes;
       el.chkVarySizes.checked = prefs.varySizes;
     }
+    if (typeof prefs.sortMode === "string" && ["order_taxon", "order_count_desc", "original", "cn_pinyin"].includes(prefs.sortMode)) {
+      state.sortMode = prefs.sortMode;
+      el.sortSelect.value = prefs.sortMode;
+    }
     const localOff = JSON.parse(localStorage.getItem(LS_OFFSETS_KEY) || "{}");
     if (localOff && typeof localOff === "object" && !Array.isArray(localOff)) {
       state.localOffsets = localOff;
@@ -2032,6 +2113,7 @@ async function init() {
 
     state.shelfImg = shelfImg;
     state.manifestModels = Array.isArray(manifest.models) ? manifest.models : [];
+    state.manifestOrders = Array.isArray(manifest.orders) ? manifest.orders : [];
     state.repoOffsets = offsetsJson && typeof offsetsJson === "object" ? offsetsJson : {};
 
     // Build alias lookup (CN / EN / Latin -> scientific id)

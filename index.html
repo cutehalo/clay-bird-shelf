@@ -26,6 +26,19 @@
 
       <div class="bar-row bar-row-secondary">
         <div class="control-group">
+          <label class="ctrl-label" for="orderFilter">按目查看：</label>
+          <select id="orderFilter" class="ctrl-select">
+            <option value="ALL">全部目</option>
+          </select>
+
+          <label class="ctrl-label" for="sortSelect">排序：</label>
+          <select id="sortSelect" class="ctrl-select">
+            <option value="order_taxon" selected>按目排序（分类学顺序）</option>
+            <option value="order_count_desc">按目排序（鸟种数多→少）</option>
+            <option value="original">默认 / 粘贴顺序</option>
+            <option value="cn_pinyin">按中文名拼音 (A→Z)</option>
+          </select>
+
           <label class="ctrl-label" for="colsSlider">每排数量：</label>
           <input id="colsSlider" type="range" min="4" max="10" value="7" step="1" />
           <span id="colsVal" class="ctrl-val">7 只/排</span>

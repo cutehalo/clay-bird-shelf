@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>鸟羽集 · 鸟类粘土收藏架</title>
+  <link rel="icon" href="assets/favicon.ico" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Studio Bar -->
+    <header class="top-bar">
+      <div class="bar-row bar-row-primary">
+        <div class="brand-group">
+          <h1 class="app-title">鸟羽集 · 粘土收藏架</h1>
+          <span id="statBadge" class="pill pill-stat">加载中…</span>
+        </div>
+        <div class="action-group">
+          <button id="btnChecklist" class="btn btn-primary" type="button">按名录生成</button>
+          <button id="btnShowAll" class="btn hidden" type="button">显示全部模型</button>
+          <button id="btnEditMode" class="btn btn-edit" type="button" aria-pressed="false">位置微调模式</button>
+          <button id="btnExport" class="btn btn-export" type="button">导出图片</button>
+        </div>
+      </div>
+
+      <div class="bar-row bar-row-secondary">
+        <div class="control-group">
+          <label class="ctrl-label" for="colsSlider">每排数量：</label>
+          <input id="colsSlider" type="range" min="4" max="10" value="7" step="1" />
+          <span id="colsVal" class="ctrl-val">7 只/排</span>
+
+          <label class="check-label">
+            <input id="chkPlates" type="checkbox" checked />
+            <span>木架前缘铭牌</span>
+          </label>
+          <label class="check-label">
+            <input id="chkVarySizes" type="checkbox" />
+            <span>模拟体型差异</span>
+          </label>
+        </div>
+
+        <div class="util-group">
+          <button id="btnClear" class="btn btn-sm" type="button">清空架子</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Scrollable Gallery Canvas Area -->
+    <main id="shelfViewport" class="shelf-viewport">
+      <div id="canvasHost" class="canvas-host">
+        <canvas id="shelfCanvas"></canvas>
+      </div>
+    </main>
+
+    <!-- Precision Fine-Tuning Bar (shown in Edit Mode) -->
+    <section id="editBar" class="edit-bar hidden" aria-label="位置微调栏">
+      <div class="edit-bar-inner">
+        <span id="selLabel" class="sel-label">微调目标：请点击任意模型</span>
+
+        <div class="edit-ctrl">
+          <label for="slX">左右 X</label>
+          <input id="slX" type="range" min="-800" max="800" value="0" step="5" />
+          <span id="valX" class="num-val">0.0%</span>
+        </div>
+
+        <div class="edit-ctrl">
+          <label for="slY">上下 Y</label>
+          <input id="slY" type="range" min="-500" max="500" value="0" step="5" />
+          <span id="valY" class="num-val">0.0%</span>
+        </div>
+
+        <div class="edit-ctrl">
+          <label for="slScale">缩放</label>
+          <button id="btnScaleDown" class="btn btn-icon" type="button" title="缩小 5%">−</button>
+          <input id="slScale" type="range" min="35" max="200" value="100" step="1" />
+          <button id="btnScaleUp" class="btn btn-icon" type="button" title="放大 5%">+</button>
+          <span id="valScale" class="num-val">100%</span>
+        </div>
+
+        <label class="check-label edit-check">
+          <input id="chkFlip" type="checkbox" />
+          <span>水平镜像</span>
+        </label>
+
+        <label class="check-label edit-check">
+          <input id="chkGuides" type="checkbox" checked />
+          <span>参考线</span>
+        </label>
+
+        <div class="edit-actions">
+          <button id="btnResetOne" class="btn btn-sm" type="button">重置当前</button>
+          <button id="btnImportOffsets" class="btn btn-sm" type="button" title="导入本地 clay_offsets.json">导入配置</button>
+          <button id="btnExportOffsets" class="btn btn-sm btn-teal-outline" type="button" title="下载 clay_offsets.json（可替换仓库 data/clay_offsets.json）">导出 clay_offsets.json</button>
+          <button id="btnResetAllOffsets" class="btn btn-sm btn-danger-soft" type="button">重置全部</button>
+        </div>
+      </div>
+      <input id="offsetsFileInput" type="file" accept=".json,application/json" class="hidden" />
+    </section>
+
+    <!-- Bottom Hint Strip -->
+    <footer class="status-strip">
+      <span id="hintLabel">提示：点击「按名录生成」粘贴鸟名即可一键摆上架子 · 开启「位置微调模式」可配合参考线拖拽对齐并导出 clay_offsets.json · 点击「导出图片」生成高清长图</span>
+    </footer>
+  </div>
+
+  <!-- Modal 1: Paste Checklist Generator -->
+  <div id="checklistModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="checklistTitle">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <h2 id="checklistTitle">按鸟种名录生成粘土收藏架</h2>
+        <button class="modal-close" data-close="checklistModal" type="button" aria-label="关闭">×</button>
+      </div>
+      <div class="modal-body">
+        <div id="checklistLibInfo" class="lib-strip">当前预置模型库：加载中…</div>
+
+        <div class="field-toolbar">
+          <span>粘贴鸟类名录（支持每行一种、逗号/顿号/空格分隔，自动去除编号与数量）：</span>
+          <div class="inline-btns">
+            <button id="btnPasteClip" class="btn btn-sm" type="button">粘贴剪贴板</button>
+            <button id="btnFillSample" class="btn btn-sm" type="button">填入示例</button>
+            <button id="btnClearList" class="btn btn-sm" type="button">清空</button>
+          </div>
+        </div>
+
+        <textarea
+          id="checklistInput"
+          class="checklist-textarea"
+          rows="9"
+          placeholder="直接在此粘贴鸟类名录，例如：&#10;1. 仓鸮 1&#10;2. 普通翠鸟 2只&#10;3. 戴胜、红胁蓝尾鸲、北长尾山雀&#10;（支持从观鸟记录中心、Excel、微信或备忘录直接整段复制粘贴）"
+        ></textarea>
+
+        <div id="matchSummary" class="match-summary">请输入或粘贴鸟类名录以实时预览匹配结果</div>
+
+        <div id="missingRow" class="missing-row hidden">
+          <div id="missingList" class="missing-box"></div>
+          <button id="btnCopyMissing" class="btn btn-sm" type="button">复制缺失名单</button>
+        </div>
+
+        <div class="modal-options">
+          <label class="check-label">
+            <input id="chkDedup" type="checkbox" checked />
+            <span>自动去除重复鸟种（保留首次顺序）</span>
+          </label>
+          <label class="check-label">
+            <input id="chkKeepMissing" type="checkbox" />
+            <span>缺失模型的鸟种也保留空位铭牌</span>
+          </label>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" data-close="checklistModal" type="button">取消</button>
+        <button id="btnConfirmChecklist" class="btn btn-primary" type="button" disabled>生成粘土收藏架</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 2: High-Resolution Image Export -->
+  <div id="exportModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="exportTitle">
+    <div class="modal-card modal-md">
+      <div class="modal-header">
+        <h2 id="exportTitle">导出粘土收藏架高清图片</h2>
+        <button class="modal-close" data-close="exportModal" type="button" aria-label="关闭">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-grid">
+          <label for="expWidth">输出清晰度：</label>
+          <select id="expWidth">
+            <option value="1600">1600 px 宽（标准高清）</option>
+            <option value="2400" selected>2400 px 宽（超清推荐 · 小红书 / 壁纸）</option>
+            <option value="3200">3200 px 宽（印刷级原画）</option>
+          </select>
+
+          <label for="expFmt">图片格式：</label>
+          <select id="expFmt">
+            <option value="image/png" data-ext="png">PNG（无损画质）</option>
+            <option value="image/jpeg" data-ext="jpg">JPEG（高质量 95%，体积小）</option>
+            <option value="image/webp" data-ext="webp">WebP（高清小体积）</option>
+          </select>
+
+          <label>导出层范围：</label>
+          <div class="range-inputs">
+            <span>第</span>
+            <input id="expStartRow" type="number" min="1" value="1" />
+            <span>层 至 第</span>
+            <input id="expEndRow" type="number" min="1" value="3" />
+            <span id="expTotalRowsHint">层（共 3 层）</span>
+          </div>
+
+          <span></span>
+          <label class="check-label">
+            <input id="expWall" type="checkbox" checked />
+            <span>保留暖白展厅墙面边距与木柜投影</span>
+          </label>
+
+          <span></span>
+          <label class="check-label">
+            <input id="expPlates" type="checkbox" checked />
+            <span>包含木架前缘物种铭牌</span>
+          </label>
+        </div>
+
+        <p class="form-note">导出时自动隐藏参考线与选框，并确保所选层全部高清模型加载完成后再出图，绝不出现空白占位。</p>
+        <div id="exportProgress" class="export-progress hidden">正在渲染高清图片…</div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" data-close="exportModal" type="button">取消</button>
+        <button id="btnConfirmExport" class="btn btn-primary" type="button">生成并下载图片</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 3: Museum Close-Up Inspect -->
+  <div id="inspectModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="inspectTitle">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <h2 id="inspectTitle">粘土标本检视</h2>
+        <button class="modal-close" data-close="inspectModal" type="button" aria-label="关闭">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="inspect-stage">
+          <img id="inspectImg" alt="粘土标本" />
+          <span id="inspectEmpty" class="hidden">暂无对应粘土模型文件</span>
+        </div>
+        <div class="inspect-meta">
+          <div id="inspectName" class="inspect-name">仓鸮</div>
+          <div id="inspectSub" class="inspect-sub">预置模型库</div>
+        </div>
+        <div class="inspect-stats">
+          <div><span class="k">位置偏移</span><strong id="inspectOffset">X:0.0% Y:0.0%</strong></div>
+          <div><span class="k">缩放比例</span><strong id="inspectScale">100%</strong></div>
+          <div><span class="k">镜像翻转</span><strong id="inspectFlip">否</strong></div>
+        </div>
+      </div>
+      <div class="modal-footer inspect-footer">
+        <button id="btnInspectRemove" class="btn btn-danger-soft" type="button">从当前架子移出</button>
+        <div class="inline-btns">
+          <button id="btnInspectEdit" class="btn btn-teal-outline" type="button">去微调位置</button>
+          <button class="btn" data-close="inspectModal" type="button">关闭</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

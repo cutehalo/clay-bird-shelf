@@ -1,0 +1,392 @@
+{
+  "Acrocephalus_agricola": {
+    "dx": -0.1368,
+    "dy": 0.0507,
+    "scale": 1.0,
+    "flip_x": false
+  },
+  "Dicrurus_remifer": {
+    "dx": -0.2952,
+    "dy": 0.3359,
+    "scale": 1.101,
+    "flip_x": false
+  },
+  "Dicrurus_paradiseus": {
+    "dx": 0.0144,
+    "dy": 0.0951,
+    "scale": 1.0,
+    "flip_x": false
+  },
+  "Dicrurus_macrocercus": {
+    "dx": 0.1944,
+    "dy": 0.2598,
+    "scale": 1.0,
+    "flip_x": false
+  },
+  "Dicrurus_leucophaeus": {
+    "dx": 0.0648,
+    "dy": 0.2091,
+    "scale": 1.0,
+    "flip_x": false
+  },
+  "Dicrurus_hottentottus": {
+    "dx": 0.2808,
+    "dy": 0.0824,
+    "scale": 1.0,
+    "flip_x": false
+  },
+  "Dicrurus_annectens": {
+    "dx": 0.036,
+    "dy": 0.0507,
+    "scale": 1.0,
+    "flip_x": false
+  },
+  "Eudynamys_scolopaceus": {
+    "dx": 0.2664,
+    "dy": 0.1268,
+    "scale": 1.0,
+    "flip_x": false
+  },
+  "Euodice_malabarica": {
+    "dx": 0.036,
+    "dy": 0.0444,
+    "scale": 0.836,
+    "flip_x": false
+  },
+  "Eumyias_thalassinus": {
+    "dx": 0.0936,
+    "dy": 0.0317,
+    "scale": 1.0,
+    "flip_x": false
+  },
+  "Harpactes_erythrocephalus": {
+    "dx": 0.3096,
+    "dy": 0.2789,
+    "scale": 1.296,
+    "flip_x": false
+  },
+  "Harpactes_oreskios": {
+    "dx": 0.0576,
+    "dy": 0.0507,
+    "scale": 1.0,
+    "flip_x": false
+  },
+  "Leioptila_annectens": {
+    "dx": 0.2592,
+    "dy": 0.0824,
+    "scale": 1.0,
+    "flip_x": false
+  },
+  "Macropygia_tenuirostris": {
+    "dx": 0.18,
+    "dy": 0.2218,
+    "scale": 1.0,
+    "flip_x": false
+  },
+  "Macropygia_unchall": {
+    "dx": 0.216,
+    "dy": 0.0951,
+    "scale": 1.0,
+    "flip_x": false
+  },
+  "Merops_viridis": {
+    "dx": 0.1944,
+    "dy": 0.0507,
+    "scale": 1.0,
+    "flip_x": false
+  },
+  "Merops_persicus": {
+    "dx": 0.1728,
+    "dy": 0.1838,
+    "scale": 1.0,
+    "flip_x": false
+  },
+  "Merops_ornatus": {
+    "dx": 0.1944,
+    "dy": 0.2535,
+    "scale": 1.0,
+    "flip_x": false
+  },
+  "Pica_serica": {
+    "dx": -0.1944,
+    "dy": 0.1965,
+    "scale": 1.0,
+    "flip_x": false
+  },
+  "Polyplectron_bicalcaratum": {
+    "dx": -0.2952,
+    "dy": 0.0634,
+    "scale": 1.0,
+    "flip_x": false
+  },
+  "Psittacula_roseata": {
+    "dx": 0.324,
+    "dy": 0.0191,
+    "scale": 1.171,
+    "flip_x": false
+  },
+  "Psittacula_krameri": {
+    "dx": -0.1656,
+    "dy": -0.0127,
+    "scale": 1.0,
+    "flip_x": false
+  },
+  "Psittacula_finschii": {
+    "dx": -0.4464,
+    "dy": 0.2979,
+    "scale": 1.476,
+    "flip_x": false
+  },
+  "Psittacula_himalayana": {
+    "dx": 0.0576,
+    "dy": -0.0063,
+    "scale": 1.0,
+    "flip_x": false
+  },
+  "Psittinus_cyanurus": {
+    "dx": 0.0,
+    "dy": 0.0,
+    "scale": 0.872,
+    "flip_x": false
+  },
+  "Pterorhinus_koslowi": {
+    "dx": 0.0,
+    "dy": -0.0127,
+    "scale": 1.0,
+    "flip_x": false
+  },
+  "Pycnonotus_xanthorrhous": {
+    "dx": 0.2232,
+    "dy": 0.0633,
+    "scale": 1.0,
+    "flip_x": false
+  },
+  "Terpsiphone_atrocaudata": {
+    "dx": 0.36,
+    "dy": 0.3169,
+    "scale": 1.03,
+    "flip_x": false
+  },
+  "Terpsiphone_affinis": {
+    "dx": 0.4536,
+    "dy": 0.2154,
+    "scale": 1.26,
+    "flip_x": false
+  },
+  "Terpsiphone_incei": {
+    "dx": 0.0,
+    "dy": 0.0,
+    "scale": 0.784,
+    "flip_x": false
+  },
+  "Tephrodornis_virgatus": {
+    "dx": 0.0648,
+    "dy": 0.0317,
+    "scale": 0.896,
+    "flip_x": false
+  },
+  "Tephrodornis_pondicerianus": {
+    "dx": -0.0432,
+    "dy": 0.019,
+    "scale": 1.0,
+    "flip_x": false
+  },
+  "Temnurus_temnurus": {
+    "dx": 0.0288,
+    "dy": 0.0444,
+    "scale": 1.0,
+    "flip_x": false
+  },
+  "Terpsiphone_paradisi": {
+    "dx": 0.0,
+    "dy": -0.0063,
+    "scale": 1.0,
+    "flip_x": false
+  },
+  "Tesia_olivea": {
+    "dx": 0.0,
+    "dy": 0.0,
+    "scale": 0.78,
+    "flip_x": false
+  },
+  "Thalasseus_bengalensis": {
+    "dx": 0.0,
+    "dy": 0.0,
+    "scale": 1.261,
+    "flip_x": false
+  },
+  "Thalasseus_sandvicensis": {
+    "dx": 0.0,
+    "dy": 0.0,
+    "scale": 1.244,
+    "flip_x": false
+  },
+  "Todiramphus_chloris": {
+    "dx": 0.0,
+    "dy": 0.0,
+    "scale": 0.789,
+    "flip_x": false
+  },
+  "Timalia_pileata": {
+    "dx": 0.0,
+    "dy": 0.0,
+    "scale": 0.821,
+    "flip_x": false
+  },
+  "Tichodroma_muraria": {
+    "dx": 0.0,
+    "dy": 0.0,
+    "scale": 0.817,
+    "flip_x": false
+  },
+  "Urocissa_caerulea": {
+    "dx": -0.4896,
+    "dy": 0.1394,
+    "scale": 1.447,
+    "flip_x": false
+  },
+  "Urocissa_erythroryncha": {
+    "dx": -0.576,
+    "dy": 0.0697,
+    "scale": 1.427,
+    "flip_x": false
+  },
+  "Urocissa_flavirostris": {
+    "dx": 0.072,
+    "dy": 0.0,
+    "scale": 1.316,
+    "flip_x": false
+  },
+  "Zosterops_palpebrosus": {
+    "dx": 0.0,
+    "dy": 0.0,
+    "scale": 0.9,
+    "flip_x": false
+  },
+  "Dendrocitta_formosae": {
+    "dx": -0.2736,
+    "dy": 0.1458,
+    "scale": 1.0,
+    "flip_x": false
+  },
+  "Crypsirina_temia": {
+    "dx": 0.324,
+    "dy": 0.1775,
+    "scale": 1.0,
+    "flip_x": false
+  },
+  "Cuculus_canorus": {
+    "dx": -0.0864,
+    "dy": 0.0,
+    "scale": 1.0,
+    "flip_x": false
+  },
+  "Cuculus_micropterus": {
+    "dx": 0.2664,
+    "dy": 0.1268,
+    "scale": 1.0,
+    "flip_x": false
+  },
+  "Cuculus_optatus": {
+    "dx": 0.2808,
+    "dy": 0.0824,
+    "scale": 1.0,
+    "flip_x": false
+  },
+  "Cuculus_poliocephalus": {
+    "dx": -0.0648,
+    "dy": 0.038,
+    "scale": 0.802,
+    "flip_x": false
+  },
+  "Clamator_coromandus": {
+    "dx": -0.3816,
+    "dy": 0.2155,
+    "scale": 1.354,
+    "flip_x": false
+  },
+  "Cissa_hypoleuca": {
+    "dx": 0.0,
+    "dy": 0.0,
+    "scale": 0.861,
+    "flip_x": false
+  },
+  "Cisticola_exilis": {
+    "dx": 0.0,
+    "dy": 0.0,
+    "scale": 0.79,
+    "flip_x": false
+  },
+  "Cisticola_juncidis": {
+    "dx": 0.0,
+    "dy": 0.0,
+    "scale": 0.84,
+    "flip_x": false
+  },
+  "Chrysolophus_pictus": {
+    "dx": -0.144,
+    "dy": 0.0127,
+    "scale": 1.355,
+    "flip_x": false
+  },
+  "Chrysomma_sinense": {
+    "dx": 0.0,
+    "dy": 0.0,
+    "scale": 0.802,
+    "flip_x": false
+  },
+  "Chrysophlegma_flavinucha": {
+    "dx": 0.0,
+    "dy": 0.0,
+    "scale": 0.873,
+    "flip_x": false
+  },
+  "Chrysolophus_amherstiae": {
+    "dx": -0.0936,
+    "dy": 0.0254,
+    "scale": 1.272,
+    "flip_x": false
+  },
+  "Chloropsis_moluccensis": {
+    "dx": 0.0792,
+    "dy": 0.0,
+    "scale": 0.893,
+    "flip_x": false
+  },
+  "Cacomantis_merulinus": {
+    "dx": 0.2376,
+    "dy": 0.1521,
+    "scale": 1.0,
+    "flip_x": false
+  },
+  "Buceros_bicornis": {
+    "dx": 0.2232,
+    "dy": 0.2472,
+    "scale": 1.386,
+    "flip_x": false
+  },
+  "Arachnothera_magna": {
+    "dx": 0.0,
+    "dy": 0.0,
+    "scale": 0.81,
+    "flip_x": false
+  },
+  "Arachnothera_modesta": {
+    "dx": 0.0072,
+    "dy": 0.019,
+    "scale": 0.87,
+    "flip_x": false
+  },
+  "Aceros_nipalensis": {
+    "dx": -0.18,
+    "dy": 0.0822,
+    "scale": 1.161,
+    "flip_x": false
+  },
+  "Acridotheres_albocinctus": {
+    "dx": 0.0,
+    "dy": 0.0,
+    "scale": 0.776,
+    "flip_x": false
+  }
+}

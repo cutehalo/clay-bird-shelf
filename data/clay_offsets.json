@@ -1,0 +1,338 @@
+{
+  "Dendrocitta_formosae": {
+    "dx": -0.2876,
+    "dy": 0.1452,
+    "scale": 1,
+    "flip_x": false
+  },
+  "Terpsiphone_atrocaudata": {
+    "dx": 0.3697,
+    "dy": 0.3105,
+    "scale": 1.054,
+    "flip_x": false
+  },
+  "Haematopus_ostralegus": {
+    "dx": 0.0137,
+    "dy": 0.0282,
+    "scale": 1,
+    "flip_x": false
+  },
+  "Dicrurus_hottentottus": {
+    "dx": 0.2237,
+    "dy": 0.0524,
+    "scale": 1,
+    "flip_x": false
+  },
+  "Eudynamys_scolopaceus": {
+    "dx": 0.2967,
+    "dy": 0.1291,
+    "scale": 1,
+    "flip_x": false
+  },
+  "Ficedula_narcissina": {
+    "dx": 0,
+    "dy": 0,
+    "scale": 0.744,
+    "flip_x": false
+  },
+  "Pycnonotus_jocosus": {
+    "dx": 0.1187,
+    "dy": -0.004,
+    "scale": 0.837,
+    "flip_x": false
+  },
+  "Actinodura_egertoni": {
+    "dx": 0.2647,
+    "dy": 0.0484,
+    "scale": 1,
+    "flip_x": false
+  },
+  "Aceros_nipalensis": {
+    "dx": -0.21,
+    "dy": 0.0565,
+    "scale": 1.118,
+    "flip_x": false
+  },
+  "Acanthis_flammea": {
+    "dx": -0.0593,
+    "dy": 0.0161,
+    "scale": 0.821,
+    "flip_x": false
+  },
+  "Acridotheres_albocinctus": {
+    "dx": 0,
+    "dy": 0,
+    "scale": 0.766,
+    "flip_x": false
+  },
+  "Acridotheres_burmannicus": {
+    "dx": 0,
+    "dy": 0,
+    "scale": 0.874,
+    "flip_x": false
+  },
+  "Acridotheres_cristatellus": {
+    "dx": 0,
+    "dy": 0,
+    "scale": 0.793,
+    "flip_x": false
+  },
+  "Acridotheres_grandis": {
+    "dx": 0,
+    "dy": 0,
+    "scale": 0.824,
+    "flip_x": false
+  },
+  "Actinodura_morrisoniana": {
+    "dx": 0.1415,
+    "dy": 0.0242,
+    "scale": 1,
+    "flip_x": false
+  },
+  "Aethopyga_christinae": {
+    "dx": 0.0183,
+    "dy": 0.0121,
+    "scale": 0.777,
+    "flip_x": false
+  },
+  "Aethopyga_gouldiae": {
+    "dx": 0.2602,
+    "dy": 0.0524,
+    "scale": 1,
+    "flip_x": false
+  },
+  "Aethopyga_nipalensis": {
+    "dx": 0,
+    "dy": 0,
+    "scale": 0.866,
+    "flip_x": false
+  },
+  "Alcedo_meninting": {
+    "dx": -0.0411,
+    "dy": 0.0323,
+    "scale": 1,
+    "flip_x": false
+  },
+  "Aviceda_leuphotes": {
+    "dx": 0.1689,
+    "dy": 0.0565,
+    "scale": 1,
+    "flip_x": false
+  },
+  "Aviceda_jerdoni": {
+    "dx": 0.1141,
+    "dy": 0.0081,
+    "scale": 1,
+    "flip_x": false
+  },
+  "Bubo_scandiacus": {
+    "dx": 0.0502,
+    "dy": 0,
+    "scale": 1,
+    "flip_x": false
+  },
+  "Cacomantis_merulinus": {
+    "dx": 0.2008,
+    "dy": 0.1291,
+    "scale": 1,
+    "flip_x": false
+  },
+  "Cacomantis_sonneratii": {
+    "dx": -0.1963,
+    "dy": 0.0202,
+    "scale": 1,
+    "flip_x": false
+  },
+  "Buteo_lagopus": {
+    "dx": 0.0822,
+    "dy": 0,
+    "scale": 1.22,
+    "flip_x": false
+  },
+  "Chloropsis_moluccensis": {
+    "dx": 0.0776,
+    "dy": 0,
+    "scale": 1,
+    "flip_x": false
+  },
+  "Chrysolophus_pictus": {
+    "dx": -0.1506,
+    "dy": 0.0041,
+    "scale": 1.28,
+    "flip_x": false
+  },
+  "Chrysolophus_amherstiae": {
+    "dx": -0.0913,
+    "dy": 0.004,
+    "scale": 1.207,
+    "flip_x": false
+  },
+  "Clamator_coromandus": {
+    "dx": -0.3333,
+    "dy": 0.1855,
+    "scale": 1.208,
+    "flip_x": false
+  },
+  "Clamator_jacobinus": {
+    "dx": 0.0365,
+    "dy": 0.0081,
+    "scale": 1,
+    "flip_x": false
+  },
+  "Crypsirina_temia": {
+    "dx": 0.3743,
+    "dy": 0.1855,
+    "scale": 1.136,
+    "flip_x": false
+  },
+  "Cyanoptila_cyanomelana": {
+    "dx": 0.0274,
+    "dy": 0.0121,
+    "scale": 0.831,
+    "flip_x": false
+  },
+  "Dicrurus_remifer": {
+    "dx": -0.2876,
+    "dy": 0.367,
+    "scale": 1.16,
+    "flip_x": false
+  },
+  "Dicrurus_paradiseus": {
+    "dx": 0.0684,
+    "dy": 0.0767,
+    "scale": 1.251,
+    "flip_x": false
+  },
+  "Dicrurus_macrocercus": {
+    "dx": 0.2374,
+    "dy": 0.238,
+    "scale": 1,
+    "flip_x": false
+  },
+  "Dicrurus_leucophaeus": {
+    "dx": -0.2191,
+    "dy": 0.2097,
+    "scale": 1,
+    "flip_x": false
+  },
+  "Gypsophila_brevicaudata": {
+    "dx": 0,
+    "dy": 0,
+    "scale": 0.832,
+    "flip_x": false
+  },
+  "Hemixos_castanonotus": {
+    "dx": -0.1415,
+    "dy": 0.0121,
+    "scale": 1,
+    "flip_x": false
+  },
+  "Merops_viridis": {
+    "dx": 0.283,
+    "dy": 0.0807,
+    "scale": 1,
+    "flip_x": false
+  },
+  "Merops_persicus": {
+    "dx": 0.2967,
+    "dy": 0.1694,
+    "scale": 1,
+    "flip_x": false
+  },
+  "Merops_ornatus": {
+    "dx": 0.2647,
+    "dy": 0.2581,
+    "scale": 1,
+    "flip_x": false
+  },
+  "Motacilla_maderaspatensis": {
+    "dx": -0.1004,
+    "dy": 0.0323,
+    "scale": 1,
+    "flip_x": false
+  },
+  "Montifringilla_adamsi": {
+    "dx": -0.0502,
+    "dy": 0,
+    "scale": 1,
+    "flip_x": false
+  },
+  "Paradoxornis_unicolor": {
+    "dx": -0.2602,
+    "dy": 0.0968,
+    "scale": 1,
+    "flip_x": false
+  },
+  "Polyplectron_bicalcaratum": {
+    "dx": -0.3013,
+    "dy": 0.0565,
+    "scale": 1,
+    "flip_x": false
+  },
+  "Polyplectron_katsumatae": {
+    "dx": 0,
+    "dy": -0.004,
+    "scale": 0.897,
+    "flip_x": false
+  },
+  "Psittacula_roseata": {
+    "dx": 0.4428,
+    "dy": 0.0524,
+    "scale": 1.207,
+    "flip_x": false
+  },
+  "Psittinus_cyanurus": {
+    "dx": 0,
+    "dy": 0,
+    "scale": 0.92,
+    "flip_x": false
+  },
+  "Psittacula_krameri": {
+    "dx": -0.1233,
+    "dy": 0.004,
+    "scale": 1,
+    "flip_x": false
+  },
+  "Psittacula_finschii": {
+    "dx": -0.3515,
+    "dy": 0.2622,
+    "scale": 1.288,
+    "flip_x": false
+  },
+  "Psittacula_himalayana": {
+    "dx": 0.0456,
+    "dy": 0,
+    "scale": 1,
+    "flip_x": false
+  },
+  "Pycnonotus_xanthorrhous": {
+    "dx": 0.2967,
+    "dy": 0.0605,
+    "scale": 1,
+    "flip_x": false
+  },
+  "Urocissa_caerulea": {
+    "dx": -0.3743,
+    "dy": 0.121,
+    "scale": 1.225,
+    "flip_x": false
+  },
+  "Urocissa_flavirostris": {
+    "dx": 0.1507,
+    "dy": 0.0081,
+    "scale": 1.348,
+    "flip_x": false
+  },
+  "Urocissa_erythroryncha": {
+    "dx": -0.3652,
+    "dy": 0.0524,
+    "scale": 1.321,
+    "flip_x": false
+  },
+  "Xenus_cinereus": {
+    "dx": -0.0046,
+    "dy": 0,
+    "scale": 1,
+    "flip_x": false
+  }
+}

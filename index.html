@@ -224,11 +224,11 @@
     </div>
   </div>
 
-  <!-- Modal 3: Inaccurate Bird Image Feedback Log -->
+  <!-- Modal 3: Inaccurate Bird Image Feedback (Online Doc Copy Helper) -->
   <div id="feedbackModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="feedbackTitle">
-    <div class="modal-card modal-lg">
+    <div class="modal-card modal-md">
       <div class="modal-header">
-        <h2 id="feedbackTitle">反馈图片不准（文本逐行记录）</h2>
+        <h2 id="feedbackTitle">反馈图片不准（在线协作文档）</h2>
         <button class="modal-close" data-close="feedbackModal" type="button" aria-label="关闭">×</button>
       </div>
       <div class="modal-body">
@@ -254,7 +254,6 @@
               class="text-input"
               placeholder="可选：如羽色不对、画成别的鸟、形态怪异等"
             />
-            <button id="btnSubmitFeedback" class="btn btn-primary" type="button">提交记录</button>
           </div>
 
           <div class="quick-tags">
@@ -266,31 +265,33 @@
           </div>
         </div>
 
-        <div class="field-toolbar">
-          <span id="fbCountLabel">已记录 0 条（每次提交自动换行追加）：</span>
-          <div class="inline-btns">
-            <button id="btnBindTxtFile" class="btn btn-sm btn-teal-outline" type="button" title="绑定本机一个 .txt 文件后，每次点击提交将自动同步写入该文件">绑定本地 .txt 自动写入</button>
-            <button id="btnDownloadTxt" class="btn btn-sm" type="button">下载 feedback.txt</button>
-            <button id="btnCopyFeedback" class="btn btn-sm" type="button">复制全部</button>
-            <button id="btnClearFeedback" class="btn btn-sm btn-danger-soft" type="button">清空</button>
+        <div class="fb-preview-section">
+          <div class="fb-preview-head">
+            <span>标准反馈文本（以“；”分隔，可直接粘贴到在线文档）：</span>
+            <span id="fbMatchBadge" class="fb-match-badge hidden"></span>
+          </div>
+          <div class="fb-preview-row">
+            <input
+              id="fbPreviewInput"
+              type="text"
+              class="text-input fb-preview-input"
+              readonly
+              placeholder="选择鸟种后自动生成，例如：棕颈犀鸟；Aceros_nipalensis"
+            />
+            <button id="btnCopyFeedback" class="btn btn-sm" type="button" disabled>仅复制</button>
           </div>
         </div>
 
-        <textarea
-          id="fbLogText"
-          class="feedback-log-textarea"
-          rows="8"
-          readonly
-          placeholder="提交后的反馈会按行记录在这里（每条占一行，自动换行保存）…"
-        ></textarea>
-
-        <p id="fbBindHint" class="form-note">
-          说明：纯静态网页会自动将记录保存在浏览器中，也可点击「绑定本地 .txt 自动写入」直接同步到电脑本地文本文件，或点击下方按钮将全部记录提交到 GitHub 仓库汇总。
+        <p class="form-note">
+          点击下方按钮将自动复制上述文本并在新标签页打开多人可编辑的在线反馈文档，直接粘贴添加即可；也可以不填写直接前往文档查看或编辑。
         </p>
       </div>
       <div class="modal-footer feedback-footer">
-        <button id="btnSubmitGithubIssue" class="btn btn-export" type="button" title="携带当前反馈文本前往 GitHub Issues 提交汇总">提交到 GitHub 汇总</button>
         <button class="btn" data-close="feedbackModal" type="button">关闭</button>
+        <div class="inline-btns">
+          <a id="btnOpenDocDirect" class="btn" href="https://f.wps.cn/g/12ppeDmk/" target="_blank" rel="noopener noreferrer">直接打开在线文档</a>
+          <button id="btnCopyAndOpenDoc" class="btn btn-primary" type="button">复制并前往在线文档</button>
+        </div>
       </div>
     </div>
   </div>

@@ -651,23 +651,53 @@ input[type="range"] {
   border-color: #c7b69f;
 }
 
-.feedback-log-textarea {
-  width: 100%;
-  resize: vertical;
-  min-height: 150px;
-  background: #fffdf9;
-  border: 1px solid var(--border-input);
-  border-radius: 8px;
-  padding: 10px 12px;
-  font-family: Consolas, "Cascadia Mono", "Microsoft YaHei UI", monospace;
+.fb-preview-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.fb-preview-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   font-size: 12px;
-  line-height: 1.6;
+  color: var(--ink-muted);
+}
+
+.fb-match-badge {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--pine);
+  background: #e3f0ea;
+  border: 1px solid #bfd8cd;
+  border-radius: 999px;
+  padding: 1px 8px;
+  white-space: nowrap;
+}
+
+.fb-preview-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.fb-preview-input {
+  background: #fffdf9;
+  font-family: Consolas, "Cascadia Mono", "Microsoft YaHei UI", monospace;
+  font-size: 12.5px;
   color: #2e251c;
-  outline: none;
 }
 
 .feedback-footer {
   justify-content: space-between;
+}
+
+.feedback-footer a.btn {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
 }
 
 /* Toast */

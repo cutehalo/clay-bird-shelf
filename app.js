@@ -24,8 +24,7 @@ const SHELF_INNER_RIGHT_X = 1914;
 
 const LS_OFFSETS_KEY = "bird_clay_shelf_offsets_v1";
 const LS_PREFS_KEY = "bird_clay_shelf_prefs_v1";
-const LS_FEEDBACK_KEY = "bird_clay_shelf_feedback_v1";
-const GITHUB_REPO_SLUG = "cutehalo/clay-bird-shelf";
+const DEFAULT_FEEDBACK_DOC_URL = "https://f.wps.cn/g/12ppeDmk/";
 
 const DEMO_FALLBACK_NAMES = [
   ["仓鸮", 0.98], ["普通翠鸟", 0.84], ["戴胜", 0.92], ["北长尾山雀", 0.78],
@@ -199,9 +198,8 @@ const state = {
   rafId: null,
   repaintScheduled: false,
 
-  // Feedback text log (newline-separated) + optional bound local FileSystemFileHandle
-  feedbackLines: [],
-  boundTxtHandle: null,
+  // Collaborative online feedback document URL (loaded from data/site_config.json)
+  feedbackDocUrl: DEFAULT_FEEDBACK_DOC_URL,
 };
 
 const imagePool = new ImagePool(8);
@@ -275,20 +273,16 @@ const el = {
   exportProgress: document.getElementById("exportProgress"),
   btnConfirmExport: document.getElementById("btnConfirmExport"),
 
-  // Feedback modal
+  // Feedback modal (Online Doc Copy Helper)
   feedbackModal: document.getElementById("feedbackModal"),
   fbBirdInput: document.getElementById("fbBirdInput"),
   fbBirdOptions: document.getElementById("fbBirdOptions"),
   fbReasonInput: document.getElementById("fbReasonInput"),
-  btnSubmitFeedback: document.getElementById("btnSubmitFeedback"),
-  fbCountLabel: document.getElementById("fbCountLabel"),
-  btnBindTxtFile: document.getElementById("btnBindTxtFile"),
-  btnDownloadTxt: document.getElementById("btnDownloadTxt"),
+  fbMatchBadge: document.getElementById("fbMatchBadge"),
+  fbPreviewInput: document.getElementById("fbPreviewInput"),
   btnCopyFeedback: document.getElementById("btnCopyFeedback"),
-  btnClearFeedback: document.getElementById("btnClearFeedback"),
-  fbLogText: document.getElementById("fbLogText"),
-  fbBindHint: document.getElementById("fbBindHint"),
-  btnSubmitGithubIssue: document.getElementById("btnSubmitGithubIssue"),
+  btnOpenDocDirect: document.getElementById("btnOpenDocDirect"),
+  btnCopyAndOpenDoc: document.getElementById("btnCopyAndOpenDoc"),
 };
 
 let toastTimer = null;
@@ -2075,50 +2069,7 @@ el.btnConfirmExport.addEventListener("click", async () => {
   }
 });
 
-// ---- Modal 3: Inaccurate Image Feedback Log (Line-by-Line Text) ----
-
-function formatTimestampNow() {
-  const d = new Date();
-  const pad = (n) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-
-function getFeedbackText() {
-  return state.feedbackLines.length > 0 ? state.feedbackLines.join("\n") + "\n" : "";
-}
-
-function renderFeedbackLog() {
-  const txt = getFeedbackText();
-  el.fbLogText.value = txt;
-  el.fbLogText.scrollTop = el.fbLogText.scrollHeight;
-  const n = state.feedbackLines.length;
-  el.fbCountLabel.textContent = `已记录 ${n} 条（每次提交自动换行追加）：`;
-  el.btnDownloadTxt.disabled = n === 0;
-  el.btnCopyFeedback.disabled = n === 0;
-  el.btnClearFeedback.disabled = n === 0;
-  el.btnSubmitGithubIssue.disabled = n === 0;
-}
-
-function persistFeedbackLocal() {
-  try {
-    localStorage.setItem(LS_FEEDBACK_KEY, JSON.stringify(state.feedbackLines));
-  } catch (_) {}
-}
-
-async function flushFeedbackToBoundFile() {
-  if (!state.boundTxtHandle) return false;
-  try {
-    const writable = await state.boundTxtHandle.createWritable();
-    await writable.write(getFeedbackText());
-    await writable.close();
-    return true;
-  } catch (err) {
-    state.boundTxtHandle = null;
-    el.btnBindTxtFile.textContent = "绑定本地 .txt 自动写入";
-    showToast(`写入本地文件失败：${err.message || err}`);
-    return false;
-  }
-}
+// ---- Modal 3: Inaccurate Image Feedback (Online Doc Copy Helper) ----
 
 function populateFeedbackDatalist() {
   el.fbBirdOptions.innerHTML = "";
@@ -2134,38 +2085,64 @@ function populateFeedbackDatalist() {
   el.fbBirdOptions.appendChild(frag);
 }
 
-async function submitFeedbackEntry() {
+function buildFeedbackFormattedLine() {
   const rawBird = el.fbBirdInput.value.trim();
-  if (!rawBird) {
-    showToast("请先填写或选择不准的鸟种名称");
-    el.fbBirdInput.focus();
-    return;
-  }
   const reason = el.fbReasonInput.value.trim();
-  const matched = matchModelByQuery(rawBird);
-  const birdPart =
-    matched && matched.cn && matched.cn !== matched.name
-      ? `${matched.cn} (${matched.name})`
-      : rawBird;
-  const ts = formatTimestampNow();
-  const line = reason ? `[${ts}] ${birdPart} | ${reason}` : `[${ts}] ${birdPart}`;
+  if (!rawBird && !reason) {
+    return { text: "", matched: null };
+  }
+  const matched = rawBird ? matchModelByQuery(rawBird) : null;
+  const parts = [];
+  if (matched) {
+    if (matched.cn && matched.cn !== matched.name) {
+      parts.push(matched.cn, matched.name);
+    } else {
+      parts.push(matched.cn || matched.name);
+    }
+  } else if (rawBird) {
+    parts.push(rawBird);
+  }
+  if (reason) {
+    parts.push(reason);
+  }
+  return { text: parts.join("；"), matched };
+}
 
-  state.feedbackLines.push(line);
-  persistFeedbackLocal();
-  renderFeedbackLog();
+function updateFeedbackPreview() {
+  const { text, matched } = buildFeedbackFormattedLine();
+  el.fbPreviewInput.value = text;
+  el.btnCopyFeedback.disabled = !text;
 
-  el.fbBirdInput.value = "";
-  el.fbReasonInput.value = "";
-  el.fbBirdInput.focus();
+  if (matched && matched.cn && matched.cn !== matched.name) {
+    el.fbMatchBadge.textContent = `已匹配库内模型：${matched.name}`;
+    el.fbMatchBadge.classList.remove("hidden");
+  } else {
+    el.fbMatchBadge.textContent = "";
+    el.fbMatchBadge.classList.add("hidden");
+  }
 
-  if (state.boundTxtHandle) {
-    const ok = await flushFeedbackToBoundFile();
-    if (ok) {
-      showToast(`已记录并自动换行写入本地 ${state.boundTxtHandle.name}`);
-      return;
+  el.btnCopyAndOpenDoc.textContent = text ? "复制并前往在线文档" : "前往在线文档";
+}
+
+function syncFeedbackDocLinks() {
+  const url = state.feedbackDocUrl || DEFAULT_FEEDBACK_DOC_URL;
+  el.btnOpenDocDirect.href = url;
+}
+
+async function copyTextSafe(text) {
+  if (!text) return false;
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch (_) {
+    try {
+      el.fbPreviewInput.focus();
+      el.fbPreviewInput.select();
+      return document.execCommand("copy");
+    } catch (_) {
+      return false;
     }
   }
-  showToast(`已添加反馈：${birdPart}`);
 }
 
 el.btnFeedback.addEventListener("click", () => {
@@ -2174,18 +2151,15 @@ el.btnFeedback.addEventListener("click", () => {
   if (sel && !el.fbBirdInput.value.trim()) {
     el.fbBirdInput.value = sel.cnName;
   }
-  renderFeedbackLog();
+  syncFeedbackDocLinks();
+  updateFeedbackPreview();
   openModal(el.feedbackModal);
   el.fbBirdInput.focus();
 });
 
-el.btnSubmitFeedback.addEventListener("click", submitFeedbackEntry);
-el.fbReasonInput.addEventListener("keydown", (ev) => {
-  if (ev.key === "Enter") {
-    ev.preventDefault();
-    submitFeedbackEntry();
-  }
-});
+el.fbBirdInput.addEventListener("input", updateFeedbackPreview);
+el.fbReasonInput.addEventListener("input", updateFeedbackPreview);
+
 el.fbBirdInput.addEventListener("keydown", (ev) => {
   if (ev.key === "Enter") {
     ev.preventDefault();
@@ -2193,89 +2167,40 @@ el.fbBirdInput.addEventListener("keydown", (ev) => {
   }
 });
 
+el.fbReasonInput.addEventListener("keydown", (ev) => {
+  if (ev.key === "Enter") {
+    ev.preventDefault();
+    el.btnCopyAndOpenDoc.click();
+  }
+});
+
 document.querySelectorAll(".tag-chip[data-reason]").forEach((chip) => {
   chip.addEventListener("click", () => {
     const r = chip.getAttribute("data-reason") || "";
     const cur = el.fbReasonInput.value.trim();
-    el.fbReasonInput.value = cur && !cur.includes(r) ? `${cur}；${r}` : r;
+    el.fbReasonInput.value = cur && !cur.includes(r) ? `${cur}、${r}` : r;
+    updateFeedbackPreview();
     el.fbReasonInput.focus();
   });
 });
 
-el.btnBindTxtFile.addEventListener("click", async () => {
-  if (typeof window.showSaveFilePicker !== "function") {
-    showToast("当前浏览器不支持直接写入本地文件，请使用「下载 feedback.txt」");
-    return;
-  }
-  try {
-    const handle = await window.showSaveFilePicker({
-      suggestedName: "inaccurate_birds_feedback.txt",
-      types: [{ description: "纯文本文件 (*.txt)", accept: { "text/plain": [".txt"] } }],
-    });
-    // Merge existing lines if user selected an existing non-empty txt file
-    try {
-      const existingFile = await handle.getFile();
-      const oldTxt = (await existingFile.text()).trim();
-      if (oldTxt) {
-        const oldLines = oldTxt.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
-        const merged = [...oldLines];
-        for (const ln of state.feedbackLines) {
-          if (!merged.includes(ln)) merged.push(ln);
-        }
-        state.feedbackLines = merged;
-        persistFeedbackLocal();
-        renderFeedbackLog();
-      }
-    } catch (_) {}
-
-    state.boundTxtHandle = handle;
-    el.btnBindTxtFile.textContent = `已绑定：${handle.name}`;
-    el.fbBindHint.textContent = `已绑定本地文件「${handle.name}」，之后每次点击「提交记录」都会自动换行写入该文本文件。`;
-    await flushFeedbackToBoundFile();
-    showToast(`已绑定 ${handle.name} 并同步写入`);
-  } catch (err) {
-    if (err && err.name !== "AbortError") {
-      showToast(`绑定失败：${err.message || err}`);
-    }
-  }
-});
-
-el.btnDownloadTxt.addEventListener("click", () => {
-  if (state.feedbackLines.length === 0) return;
-  const blob = new Blob([getFeedbackText()], { type: "text/plain;charset=utf-8" });
-  downloadBlob(blob, "inaccurate_birds_feedback.txt");
-  showToast(`已下载 feedback.txt（共 ${state.feedbackLines.length} 条）`);
-});
-
 el.btnCopyFeedback.addEventListener("click", async () => {
-  if (state.feedbackLines.length === 0) return;
-  try {
-    await navigator.clipboard.writeText(getFeedbackText());
-    showToast(`已复制 ${state.feedbackLines.length} 条反馈文本`);
-  } catch (_) {
-    showToast("浏览器未授权剪贴板，请手动全选文本框复制");
-  }
+  const { text } = buildFeedbackFormattedLine();
+  if (!text) return;
+  const ok = await copyTextSafe(text);
+  showToast(ok ? `已复制：${text}` : "浏览器未授权剪贴板，请手动选中复制");
 });
 
-el.btnClearFeedback.addEventListener("click", async () => {
-  if (state.feedbackLines.length === 0) return;
-  if (!confirm("确定要清空当前的反馈文本记录吗？")) return;
-  state.feedbackLines = [];
-  persistFeedbackLocal();
-  renderFeedbackLog();
-  if (state.boundTxtHandle) {
-    await flushFeedbackToBoundFile();
+el.btnCopyAndOpenDoc.addEventListener("click", async () => {
+  const { text } = buildFeedbackFormattedLine();
+  const url = state.feedbackDocUrl || DEFAULT_FEEDBACK_DOC_URL;
+  if (text) {
+    const ok = await copyTextSafe(text);
+    showToast(ok ? "已复制反馈文本，正在打开在线文档，直接粘贴即可" : "正在打开在线文档（请手动复制文本框内容）");
+  } else {
+    showToast("正在打开在线反馈文档");
   }
-  showToast("已清空反馈记录");
-});
-
-el.btnSubmitGithubIssue.addEventListener("click", () => {
-  if (state.feedbackLines.length === 0) return;
-  const title = encodeURIComponent(`粘土模型图片不准反馈（共 ${state.feedbackLines.length} 条）`);
-  const body = encodeURIComponent(
-    `以下鸟类粘土模型存在不准确情况：\n\n\`\`\`text\n${getFeedbackText()}\`\`\`\n`
-  );
-  window.open(`https://github.com/${GITHUB_REPO_SLUG}/issues/new?title=${title}&body=${body}`, "_blank", "noopener");
+  window.open(url, "_blank", "noopener,noreferrer");
 });
 
 // ---- Bootstrapping ----
@@ -2324,26 +2249,27 @@ async function init() {
     if (localOff && typeof localOff === "object" && !Array.isArray(localOff)) {
       state.localOffsets = localOff;
     }
-    const savedFb = JSON.parse(localStorage.getItem(LS_FEEDBACK_KEY) || "[]");
-    if (Array.isArray(savedFb)) {
-      state.feedbackLines = savedFb.filter((x) => typeof x === "string" && x.trim());
-    }
   } catch (_) {}
 
   imagePool.onLoaded = () => schedulePaint();
 
   try {
-    const [shelfImg, manifest, offsetsJson, aliasesJson] = await Promise.all([
+    const [shelfImg, manifest, offsetsJson, aliasesJson, siteConfig] = await Promise.all([
       loadImage("assets/shelf_unit.jpg"),
       loadJsonSafe("data/models_manifest.json", { models: [] }),
       loadJsonSafe("data/clay_offsets.json", {}),
       loadJsonSafe("data/sticker_aliases.json", {}),
+      loadJsonSafe("data/site_config.json", {}),
     ]);
 
     state.shelfImg = shelfImg;
     state.manifestModels = Array.isArray(manifest.models) ? manifest.models : [];
     state.manifestOrders = Array.isArray(manifest.orders) ? manifest.orders : [];
     state.repoOffsets = offsetsJson && typeof offsetsJson === "object" ? offsetsJson : {};
+    if (siteConfig && typeof siteConfig.feedback_doc_url === "string" && siteConfig.feedback_doc_url.trim()) {
+      state.feedbackDocUrl = siteConfig.feedback_doc_url.trim();
+    }
+    syncFeedbackDocLinks();
 
     // Build alias lookup (CN / EN / Latin -> scientific id)
     if (aliasesJson && typeof aliasesJson === "object") {

@@ -77,14 +77,32 @@ function parseChecklistText(text, deduplicate = true) {
   return results;
 }
 
-// ---- Lazy Image Loader with Concurrency Limit ----
+// ---- Cancellable Lazy Image Loader with Concurrency Limit ----
+
+function decodeBlobToImage(blob) {
+  return new Promise((resolve, reject) => {
+    const objUrl = URL.createObjectURL(blob);
+    const img = new Image();
+    img.decoding = "async";
+    img.onload = () => {
+      URL.revokeObjectURL(objUrl);
+      resolve(img);
+    };
+    img.onerror = (err) => {
+      URL.revokeObjectURL(objUrl);
+      reject(err);
+    };
+    img.src = objUrl;
+  });
+}
 
 class ImagePool {
-  constructor(maxConcurrent = 8) {
+  constructor(maxConcurrent = 6) {
     this.maxConcurrent = maxConcurrent;
     this.active = 0;
-    this.queue = [];
-    this.cache = new Map(); // fileUrl -> { status: 'loading'|'ok'|'err', img, promise }
+    this.queue = [];           // [{ filePath, rec }]
+    this.inFlight = new Map(); // filePath -> { controller, rec }
+    this.cache = new Map();    // filePath -> { status: 'loading'|'ok'|'err', img, promise, resolveFn, pinned, aborted }
     this.onLoaded = null;
   }
 
@@ -95,48 +113,143 @@ class ImagePool {
     return null;
   }
 
-  request(filePath) {
+  request(filePath, { pinned = false } = {}) {
     const existing = this.cache.get(filePath);
-    if (existing) return existing.promise;
+    if (existing) {
+      if (pinned) existing.pinned = true;
+      return existing.promise;
+    }
 
     let resolveFn;
     const promise = new Promise((resolve) => {
       resolveFn = resolve;
     });
-    const rec = { status: "loading", img: null, promise, resolveFn };
+    const rec = {
+      status: "loading",
+      img: null,
+      promise,
+      resolveFn,
+      pinned: Boolean(pinned),
+      aborted: false,
+    };
     this.cache.set(filePath, rec);
     this.queue.push({ filePath, rec });
     this._pump();
     return promise;
   }
 
+  /**
+   * Immediately abort all non-pinned in-flight HTTP downloads and drop queued items
+   * that are NOT in `keepPaths` (or drop all pending items when `keepPaths` is null).
+   */
+  prunePending(keepPaths = null) {
+    // 1. Filter queued requests
+    if (this.queue.length > 0) {
+      const nextQueue = [];
+      for (const item of this.queue) {
+        const { filePath, rec } = item;
+        if (rec.aborted) continue;
+        if (rec.pinned || (keepPaths && keepPaths.has(filePath))) {
+          nextQueue.push(item);
+        } else {
+          rec.aborted = true;
+          if (this.cache.get(filePath) === rec) {
+            this.cache.delete(filePath);
+          }
+          rec.resolveFn(null);
+        }
+      }
+      this.queue = nextQueue;
+    }
+
+    // 2. Abort in-flight fetch requests for offscreen / previous-order images
+    for (const [filePath, flight] of [...this.inFlight.entries()]) {
+      const { controller, rec } = flight;
+      if (rec.pinned || (keepPaths && keepPaths.has(filePath))) continue;
+      rec.aborted = true;
+      if (this.cache.get(filePath) === rec) {
+        this.cache.delete(filePath);
+      }
+      this.inFlight.delete(filePath);
+      try {
+        controller.abort();
+      } catch (_) {}
+      rec.resolveFn(null);
+    }
+
+    // 3. On full view switches (keepPaths === null), also clear cached errors so retries work
+    if (!keepPaths) {
+      for (const [fp, rec] of [...this.cache.entries()]) {
+        if (rec.status === "err") this.cache.delete(fp);
+      }
+    }
+
+    this._pump();
+  }
+
+  cancelPending() {
+    this.prunePending(null);
+  }
+
   _pump() {
     while (this.active < this.maxConcurrent && this.queue.length > 0) {
       const { filePath, rec } = this.queue.shift();
+      if (rec.aborted || this.cache.get(filePath) !== rec) continue;
+
+      const controller = new AbortController();
+      this.inFlight.set(filePath, { controller, rec });
       this.active++;
-      const img = new Image();
-      img.decoding = "async";
-      img.onload = () => {
-        rec.status = "ok";
-        rec.img = img;
-        this.active--;
-        rec.resolveFn(img);
-        if (this.onLoaded) this.onLoaded();
-        this._pump();
-      };
-      img.onerror = () => {
-        rec.status = "err";
-        this.active--;
-        rec.resolveFn(null);
-        this._pump();
-      };
-      img.src = encodeURI(filePath);
+
+      (async () => {
+        try {
+          const resp = await fetch(encodeURI(filePath), { signal: controller.signal });
+          if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+          const blob = await resp.blob();
+          if (rec.aborted) return;
+
+          let img = null;
+          if (typeof createImageBitmap === "function") {
+            try {
+              img = await createImageBitmap(blob);
+            } catch (_) {
+              img = await decodeBlobToImage(blob);
+            }
+          } else {
+            img = await decodeBlobToImage(blob);
+          }
+
+          if (rec.aborted) {
+            if (img && typeof img.close === "function") img.close();
+            return;
+          }
+
+          rec.status = "ok";
+          rec.img = img;
+          this.inFlight.delete(filePath);
+          rec.resolveFn(img);
+          if (this.onLoaded) this.onLoaded();
+        } catch (err) {
+          this.inFlight.delete(filePath);
+          if (rec.aborted || (err && err.name === "AbortError")) {
+            if (this.cache.get(filePath) === rec) {
+              this.cache.delete(filePath);
+            }
+            rec.resolveFn(null);
+          } else {
+            rec.status = "err";
+            rec.resolveFn(null);
+          }
+        } finally {
+          this.active = Math.max(0, this.active - 1);
+          this._pump();
+        }
+      })();
     }
   }
 
   async ensureLoaded(filePaths) {
     const unique = [...new Set(filePaths.filter(Boolean))];
-    await Promise.all(unique.map((fp) => this.request(fp)));
+    await Promise.all(unique.map((fp) => this.request(fp, { pinned: true })));
   }
 }
 
@@ -205,7 +318,7 @@ const state = {
   feedbackSelected: [], // [{ key, cnName }]
 };
 
-const imagePool = new ImagePool(8);
+const imagePool = new ImagePool(6);
 
 // ---- DOM Elements ----
 
@@ -512,10 +625,18 @@ function makeSpeciesFromModel(model, id, displayName = null, sizeScale = 0.95, d
 }
 
 function rebuildOrderFilterOptions() {
+  const isEmptyShelf = state.baseItems.length === 0;
   const counts = new Map();
-  for (const sp of state.baseItems) {
-    const o = sp.orderCn || "未分类";
-    counts.set(o, (counts.get(o) || 0) + 1);
+  if (isEmptyShelf) {
+    for (const m of state.manifestModels) {
+      const o = m.order || "未分类";
+      counts.set(o, (counts.get(o) || 0) + 1);
+    }
+  } else {
+    for (const sp of state.baseItems) {
+      const o = sp.orderCn || "未分类";
+      counts.set(o, (counts.get(o) || 0) + 1);
+    }
   }
   const orderRank = new Map(state.manifestOrders.map((o, i) => [o, i]));
   const presentOrders = [...counts.keys()].sort((a, b) => {
@@ -532,7 +653,7 @@ function rebuildOrderFilterOptions() {
   el.orderFilter.innerHTML = "";
   const allOpt = document.createElement("option");
   allOpt.value = "ALL";
-  allOpt.textContent = `全部目 (${state.baseItems.length})`;
+  allOpt.textContent = isEmptyShelf ? "空白（未加载）" : `全部目 (${state.baseItems.length})`;
   el.orderFilter.appendChild(allOpt);
 
   for (const ord of presentOrders) {
@@ -590,10 +711,22 @@ function applyFilterAndSort(resetScroll = false) {
   }
 }
 
-function showEntireLibrary() {
-  state.isFiltered = false;
+function showEmptyShelf() {
+  imagePool.cancelPending();
+  state.baseItems = [];
+  state.items = [];
   state.selectedOrder = "ALL";
-  el.btnShowAll.classList.add("hidden");
+  state.selectedId = null;
+  state.isFiltered = false;
+  el.btnShowAll.classList.toggle("hidden", state.manifestModels.length === 0);
+  applyFilterAndSort(true);
+}
+
+function showEntireLibrary(initialOrder = "ALL") {
+  imagePool.cancelPending();
+  state.isFiltered = false;
+  state.selectedOrder = initialOrder || "ALL";
+  el.btnShowAll.classList.toggle("hidden", state.selectedOrder === "ALL");
   if (state.manifestModels.length === 0) {
     state.baseItems = [];
   } else if (state.manifestModels.length === 1) {
@@ -868,14 +1001,23 @@ function renderScene(ctx, canvasW, canvasH, startRow, endRow, opts = {}) {
 
     if (items.length === 0 && g.rowIdx === 0 && !forExport) {
       ctx.save();
-      ctx.fillStyle = "rgba(135, 118, 98, 0.72)";
-      ctx.font = '500 14px "PingFang SC", "Microsoft YaHei UI", sans-serif';
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
+      const midX = g.innerLeft + g.innerW * 0.5;
+      const midY = g.cavityTop + g.cavityH * 0.5;
+      ctx.fillStyle = "rgba(116, 98, 78, 0.85)";
+      ctx.font = '600 14px "PingFang SC", "Microsoft YaHei UI", sans-serif';
       ctx.fillText(
-        "木架已就绪 · 点击上方「按名录生成」粘贴鸟名即可一键摆上架子",
-        g.innerLeft + g.innerW * 0.5,
-        g.cavityTop + g.cavityH * 0.5
+        "空白木架已就绪 · 点击上方「按名录生成」粘贴鸟类名录即可开始加载",
+        midX,
+        midY - 10
+      );
+      ctx.fillStyle = "rgba(140, 122, 102, 0.72)";
+      ctx.font = '400 12px "PingFang SC", "Microsoft YaHei UI", sans-serif';
+      ctx.fillText(
+        "也可在「按目查看」中选择单个目浏览，或点击「显示全部模型」按需加载",
+        midX,
+        midY + 12
       );
       ctx.restore();
     }
@@ -992,7 +1134,9 @@ function renderScene(ctx, canvasW, canvasH, startRow, endRow, opts = {}) {
       return null;
     }
 
-    const aspect = sp.model.aspect || (img.naturalWidth / Math.max(1, img.naturalHeight));
+    const imgW = img.naturalWidth || img.width || 1;
+    const imgH = img.naturalHeight || img.height || 1;
+    const aspect = sp.model.aspect || (imgW / Math.max(1, imgH));
     let drawH = maxBirdH;
     let drawW = drawH * aspect;
     if (drawW > maxBirdW) {
@@ -1056,7 +1200,7 @@ function renderScene(ctx, canvasW, canvasH, startRow, endRow, opts = {}) {
     ctx.restore();
 
     // Draw exact trimmed sub-rect of figurine (zero bottom transparent gap!)
-    const [sx, sy, sw, sh] = sp.model.crop || [0, 0, img.naturalWidth, img.naturalHeight];
+    const [sx, sy, sw, sh] = sp.model.crop || [0, 0, imgW, imgH];
     ctx.save();
     if (sp.flipX) {
       ctx.translate(drawX + finalW, drawY);
@@ -1363,6 +1507,18 @@ function paintNow() {
   if (visBot > topMargin + topRowH) {
     lastRow = Math.min(rows - 1, 1 + Math.floor((visBot - (topMargin + topRowH)) / repeatRowH));
   }
+
+  // Cancel any queued / in-flight image fetches outside the currently visible rows!
+  const visibleFiles = new Set();
+  if (state.items.length > 0) {
+    const startIdx = firstRow * state.cols;
+    const endIdx = Math.min(state.items.length, (lastRow + 1) * state.cols);
+    for (let i = startIdx; i < endIdx; i++) {
+      const f = state.items[i].model && state.items[i].model.file;
+      if (f) visibleFiles.add(f);
+    }
+  }
+  imagePool.prunePending(visibleFiles);
 
   ctx.save();
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -1717,6 +1873,10 @@ window.addEventListener("keydown", (ev) => {
 // ---- UI Controls & Edit Mode Inspector ----
 
 function updateBadges() {
+  if (state.items.length === 0) {
+    el.statBadge.textContent = "空白收藏架 · 请先「按名录生成」";
+    return;
+  }
   const tags = [];
   if (state.isFiltered) tags.push("名录筛选");
   if (state.selectedOrder !== "ALL") tags.push(state.selectedOrder);
@@ -1893,11 +2053,21 @@ el.offsetsFileInput.addEventListener("change", async () => {
 
 // Top bar layout controls
 el.orderFilter.addEventListener("change", () => {
-  state.selectedOrder = el.orderFilter.value || "ALL";
+  const nextOrder = el.orderFilter.value || "ALL";
+  imagePool.cancelPending();
+  if (state.baseItems.length === 0) {
+    if (nextOrder !== "ALL" && state.manifestModels.length > 0) {
+      showEntireLibrary(nextOrder);
+    }
+    return;
+  }
+  state.selectedOrder = nextOrder;
+  el.btnShowAll.classList.toggle("hidden", !state.isFiltered && state.selectedOrder === "ALL");
   applyFilterAndSort(true);
 });
 
 el.sortSelect.addEventListener("change", () => {
+  imagePool.cancelPending();
   state.sortMode = el.sortSelect.value || "order_taxon";
   savePrefs();
   applyFilterAndSort(true);
@@ -1929,13 +2099,7 @@ el.btnShowAll.addEventListener("click", () => {
   showToast("已恢复显示预置模型库全部模型");
 });
 el.btnClear.addEventListener("click", () => {
-  state.baseItems = [];
-  state.items = [];
-  state.selectedOrder = "ALL";
-  state.selectedId = null;
-  state.isFiltered = true;
-  el.btnShowAll.classList.toggle("hidden", state.manifestModels.length === 0);
-  applyFilterAndSort(true);
+  showEmptyShelf();
 });
 
 // ---- Modal Helpers ----
@@ -2061,6 +2225,7 @@ el.btnConfirmChecklist.addEventListener("click", () => {
     nextItems.push(makeSpeciesFromModel(model, `chk_${idx}_${Date.now()}`, name, 0.95, false, idx));
   });
 
+  imagePool.cancelPending();
   state.baseItems = nextItems;
   state.selectedOrder = "ALL";
   state.isFiltered = true;
@@ -2445,7 +2610,7 @@ async function init() {
     }
 
     indexLibrary();
-    showEntireLibrary();
+    showEmptyShelf();
 
     if (state.manifestModels.length === 1) {
       el.hintLabel.textContent =

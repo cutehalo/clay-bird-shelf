@@ -24,6 +24,8 @@ const SHELF_INNER_RIGHT_X = 1914;
 
 const LS_OFFSETS_KEY = "bird_clay_shelf_offsets_v1";
 const LS_PREFS_KEY = "bird_clay_shelf_prefs_v1";
+const LS_FEEDBACK_KEY = "bird_clay_shelf_feedback_v1";
+const GITHUB_REPO_SLUG = "cutehalo/clay-bird-shelf";
 
 const DEMO_FALLBACK_NAMES = [
   ["仓鸮", 0.98], ["普通翠鸟", 0.84], ["戴胜", 0.92], ["北长尾山雀", 0.78],
@@ -196,6 +198,10 @@ const state = {
   hoverProgress: new Map(),
   rafId: null,
   repaintScheduled: false,
+
+  // Feedback text log (newline-separated) + optional bound local FileSystemFileHandle
+  feedbackLines: [],
+  boundTxtHandle: null,
 };
 
 const imagePool = new ImagePool(8);
@@ -214,6 +220,7 @@ const el = {
   btnShowAll: document.getElementById("btnShowAll"),
   btnEditMode: document.getElementById("btnEditMode"),
   btnExport: document.getElementById("btnExport"),
+  btnFeedback: document.getElementById("btnFeedback"),
   btnClear: document.getElementById("btnClear"),
 
   orderFilter: document.getElementById("orderFilter"),
@@ -267,6 +274,21 @@ const el = {
   expPlates: document.getElementById("expPlates"),
   exportProgress: document.getElementById("exportProgress"),
   btnConfirmExport: document.getElementById("btnConfirmExport"),
+
+  // Feedback modal
+  feedbackModal: document.getElementById("feedbackModal"),
+  fbBirdInput: document.getElementById("fbBirdInput"),
+  fbBirdOptions: document.getElementById("fbBirdOptions"),
+  fbReasonInput: document.getElementById("fbReasonInput"),
+  btnSubmitFeedback: document.getElementById("btnSubmitFeedback"),
+  fbCountLabel: document.getElementById("fbCountLabel"),
+  btnBindTxtFile: document.getElementById("btnBindTxtFile"),
+  btnDownloadTxt: document.getElementById("btnDownloadTxt"),
+  btnCopyFeedback: document.getElementById("btnCopyFeedback"),
+  btnClearFeedback: document.getElementById("btnClearFeedback"),
+  fbLogText: document.getElementById("fbLogText"),
+  fbBindHint: document.getElementById("fbBindHint"),
+  btnSubmitGithubIssue: document.getElementById("btnSubmitGithubIssue"),
 };
 
 let toastTimer = null;
@@ -2053,6 +2075,209 @@ el.btnConfirmExport.addEventListener("click", async () => {
   }
 });
 
+// ---- Modal 3: Inaccurate Image Feedback Log (Line-by-Line Text) ----
+
+function formatTimestampNow() {
+  const d = new Date();
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function getFeedbackText() {
+  return state.feedbackLines.length > 0 ? state.feedbackLines.join("\n") + "\n" : "";
+}
+
+function renderFeedbackLog() {
+  const txt = getFeedbackText();
+  el.fbLogText.value = txt;
+  el.fbLogText.scrollTop = el.fbLogText.scrollHeight;
+  const n = state.feedbackLines.length;
+  el.fbCountLabel.textContent = `已记录 ${n} 条（每次提交自动换行追加）：`;
+  el.btnDownloadTxt.disabled = n === 0;
+  el.btnCopyFeedback.disabled = n === 0;
+  el.btnClearFeedback.disabled = n === 0;
+  el.btnSubmitGithubIssue.disabled = n === 0;
+}
+
+function persistFeedbackLocal() {
+  try {
+    localStorage.setItem(LS_FEEDBACK_KEY, JSON.stringify(state.feedbackLines));
+  } catch (_) {}
+}
+
+async function flushFeedbackToBoundFile() {
+  if (!state.boundTxtHandle) return false;
+  try {
+    const writable = await state.boundTxtHandle.createWritable();
+    await writable.write(getFeedbackText());
+    await writable.close();
+    return true;
+  } catch (err) {
+    state.boundTxtHandle = null;
+    el.btnBindTxtFile.textContent = "绑定本地 .txt 自动写入";
+    showToast(`写入本地文件失败：${err.message || err}`);
+    return false;
+  }
+}
+
+function populateFeedbackDatalist() {
+  el.fbBirdOptions.innerHTML = "";
+  const frag = document.createDocumentFragment();
+  for (const m of state.manifestModels) {
+    const opt = document.createElement("option");
+    opt.value = m.cn || m.name;
+    if (m.cn && m.cn !== m.name) {
+      opt.label = `${m.cn} (${m.name.replace(/_/g, " ")})`;
+    }
+    frag.appendChild(opt);
+  }
+  el.fbBirdOptions.appendChild(frag);
+}
+
+async function submitFeedbackEntry() {
+  const rawBird = el.fbBirdInput.value.trim();
+  if (!rawBird) {
+    showToast("请先填写或选择不准的鸟种名称");
+    el.fbBirdInput.focus();
+    return;
+  }
+  const reason = el.fbReasonInput.value.trim();
+  const matched = matchModelByQuery(rawBird);
+  const birdPart =
+    matched && matched.cn && matched.cn !== matched.name
+      ? `${matched.cn} (${matched.name})`
+      : rawBird;
+  const ts = formatTimestampNow();
+  const line = reason ? `[${ts}] ${birdPart} | ${reason}` : `[${ts}] ${birdPart}`;
+
+  state.feedbackLines.push(line);
+  persistFeedbackLocal();
+  renderFeedbackLog();
+
+  el.fbBirdInput.value = "";
+  el.fbReasonInput.value = "";
+  el.fbBirdInput.focus();
+
+  if (state.boundTxtHandle) {
+    const ok = await flushFeedbackToBoundFile();
+    if (ok) {
+      showToast(`已记录并自动换行写入本地 ${state.boundTxtHandle.name}`);
+      return;
+    }
+  }
+  showToast(`已添加反馈：${birdPart}`);
+}
+
+el.btnFeedback.addEventListener("click", () => {
+  // Pre-fill selected bird if user is currently in Edit Mode
+  const sel = getSelectedSpecies();
+  if (sel && !el.fbBirdInput.value.trim()) {
+    el.fbBirdInput.value = sel.cnName;
+  }
+  renderFeedbackLog();
+  openModal(el.feedbackModal);
+  el.fbBirdInput.focus();
+});
+
+el.btnSubmitFeedback.addEventListener("click", submitFeedbackEntry);
+el.fbReasonInput.addEventListener("keydown", (ev) => {
+  if (ev.key === "Enter") {
+    ev.preventDefault();
+    submitFeedbackEntry();
+  }
+});
+el.fbBirdInput.addEventListener("keydown", (ev) => {
+  if (ev.key === "Enter") {
+    ev.preventDefault();
+    el.fbReasonInput.focus();
+  }
+});
+
+document.querySelectorAll(".tag-chip[data-reason]").forEach((chip) => {
+  chip.addEventListener("click", () => {
+    const r = chip.getAttribute("data-reason") || "";
+    const cur = el.fbReasonInput.value.trim();
+    el.fbReasonInput.value = cur && !cur.includes(r) ? `${cur}；${r}` : r;
+    el.fbReasonInput.focus();
+  });
+});
+
+el.btnBindTxtFile.addEventListener("click", async () => {
+  if (typeof window.showSaveFilePicker !== "function") {
+    showToast("当前浏览器不支持直接写入本地文件，请使用「下载 feedback.txt」");
+    return;
+  }
+  try {
+    const handle = await window.showSaveFilePicker({
+      suggestedName: "inaccurate_birds_feedback.txt",
+      types: [{ description: "纯文本文件 (*.txt)", accept: { "text/plain": [".txt"] } }],
+    });
+    // Merge existing lines if user selected an existing non-empty txt file
+    try {
+      const existingFile = await handle.getFile();
+      const oldTxt = (await existingFile.text()).trim();
+      if (oldTxt) {
+        const oldLines = oldTxt.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+        const merged = [...oldLines];
+        for (const ln of state.feedbackLines) {
+          if (!merged.includes(ln)) merged.push(ln);
+        }
+        state.feedbackLines = merged;
+        persistFeedbackLocal();
+        renderFeedbackLog();
+      }
+    } catch (_) {}
+
+    state.boundTxtHandle = handle;
+    el.btnBindTxtFile.textContent = `已绑定：${handle.name}`;
+    el.fbBindHint.textContent = `已绑定本地文件「${handle.name}」，之后每次点击「提交记录」都会自动换行写入该文本文件。`;
+    await flushFeedbackToBoundFile();
+    showToast(`已绑定 ${handle.name} 并同步写入`);
+  } catch (err) {
+    if (err && err.name !== "AbortError") {
+      showToast(`绑定失败：${err.message || err}`);
+    }
+  }
+});
+
+el.btnDownloadTxt.addEventListener("click", () => {
+  if (state.feedbackLines.length === 0) return;
+  const blob = new Blob([getFeedbackText()], { type: "text/plain;charset=utf-8" });
+  downloadBlob(blob, "inaccurate_birds_feedback.txt");
+  showToast(`已下载 feedback.txt（共 ${state.feedbackLines.length} 条）`);
+});
+
+el.btnCopyFeedback.addEventListener("click", async () => {
+  if (state.feedbackLines.length === 0) return;
+  try {
+    await navigator.clipboard.writeText(getFeedbackText());
+    showToast(`已复制 ${state.feedbackLines.length} 条反馈文本`);
+  } catch (_) {
+    showToast("浏览器未授权剪贴板，请手动全选文本框复制");
+  }
+});
+
+el.btnClearFeedback.addEventListener("click", async () => {
+  if (state.feedbackLines.length === 0) return;
+  if (!confirm("确定要清空当前的反馈文本记录吗？")) return;
+  state.feedbackLines = [];
+  persistFeedbackLocal();
+  renderFeedbackLog();
+  if (state.boundTxtHandle) {
+    await flushFeedbackToBoundFile();
+  }
+  showToast("已清空反馈记录");
+});
+
+el.btnSubmitGithubIssue.addEventListener("click", () => {
+  if (state.feedbackLines.length === 0) return;
+  const title = encodeURIComponent(`粘土模型图片不准反馈（共 ${state.feedbackLines.length} 条）`);
+  const body = encodeURIComponent(
+    `以下鸟类粘土模型存在不准确情况：\n\n\`\`\`text\n${getFeedbackText()}\`\`\`\n`
+  );
+  window.open(`https://github.com/${GITHUB_REPO_SLUG}/issues/new?title=${title}&body=${body}`, "_blank", "noopener");
+});
+
 // ---- Bootstrapping ----
 
 async function loadJsonSafe(url, fallback) {
@@ -2099,6 +2324,10 @@ async function init() {
     if (localOff && typeof localOff === "object" && !Array.isArray(localOff)) {
       state.localOffsets = localOff;
     }
+    const savedFb = JSON.parse(localStorage.getItem(LS_FEEDBACK_KEY) || "[]");
+    if (Array.isArray(savedFb)) {
+      state.feedbackLines = savedFb.filter((x) => typeof x === "string" && x.trim());
+    }
   } catch (_) {}
 
   imagePool.onLoaded = () => schedulePaint();
@@ -2132,6 +2361,7 @@ async function init() {
     }
 
     indexLibrary();
+    populateFeedbackDatalist();
     showEntireLibrary();
 
     if (state.manifestModels.length === 1) {

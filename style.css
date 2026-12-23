@@ -236,6 +236,17 @@ input[type="range"] {
   border-color: transparent;
 }
 
+.btn-feedback {
+  background: #fdf3ee;
+  color: #9e472b;
+  border-color: #e4bfb0;
+}
+
+.btn-feedback:hover:not(:disabled) {
+  background: #f8e5dc;
+  border-color: #d6a490;
+}
+
 .btn-edit {
   color: #1f6f5c;
   border-color: #96c7b9;
@@ -567,6 +578,96 @@ input[type="range"] {
   font-size: 12px;
   font-weight: 600;
   text-align: center;
+}
+
+/* Feedback Modal */
+.feedback-form {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  background: #f5efe6;
+  border: 1px solid #e2d7c7;
+  border-radius: 10px;
+  padding: 12px 14px;
+}
+
+.fb-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.fb-row label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #46392c;
+  white-space: nowrap;
+}
+
+.text-input {
+  flex: 1;
+  min-width: 0;
+  background: #ffffff;
+  border: 1px solid var(--border-input);
+  border-radius: 7px;
+  padding: 6px 10px;
+  font-family: inherit;
+  font-size: 13px;
+  color: var(--ink-main);
+  outline: none;
+}
+
+.text-input:focus {
+  border-color: var(--pine);
+  box-shadow: 0 0 0 2px rgba(46, 95, 77, 0.14);
+}
+
+.quick-tags {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.tag-label {
+  font-size: 11px;
+  color: var(--ink-muted);
+}
+
+.tag-chip {
+  appearance: none;
+  background: #ffffff;
+  border: 1px solid #dcd0bf;
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-family: inherit;
+  font-size: 11px;
+  color: #5b4b3a;
+  cursor: pointer;
+}
+
+.tag-chip:hover {
+  background: #f0e8dc;
+  border-color: #c7b69f;
+}
+
+.feedback-log-textarea {
+  width: 100%;
+  resize: vertical;
+  min-height: 150px;
+  background: #fffdf9;
+  border: 1px solid var(--border-input);
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-family: Consolas, "Cascadia Mono", "Microsoft YaHei UI", monospace;
+  font-size: 12px;
+  line-height: 1.6;
+  color: #2e251c;
+  outline: none;
+}
+
+.feedback-footer {
+  justify-content: space-between;
 }
 
 /* Toast */

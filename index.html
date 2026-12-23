@@ -21,7 +21,26 @@
           <button id="btnShowAll" class="btn hidden" type="button">显示全部模型</button>
           <button id="btnEditMode" class="btn btn-edit" type="button" aria-pressed="false">位置微调模式</button>
           <button id="btnExport" class="btn btn-export" type="button">导出图片</button>
-          <button id="btnFeedback" class="btn btn-feedback" type="button">反馈图片不准</button>
+          <div id="feedbackMenuWrap" class="feedback-menu-wrap">
+            <button id="btnFeedback" class="btn btn-feedback" type="button" aria-haspopup="menu" aria-expanded="false">反馈图片不准 ▾</button>
+            <div id="feedbackMenu" class="feedback-menu hidden" role="menu" aria-label="反馈图片不准方式">
+              <a
+                id="btnFeedbackDirectDoc"
+                class="fb-menu-item"
+                role="menuitem"
+                href="https://f.wps.cn/g/12ppeDmk/"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <span class="fb-menu-title">直接打开在线文档填写</span>
+                <span class="fb-menu-desc">新标签页直达多人协作反馈文档</span>
+              </a>
+              <button id="btnFeedbackPickMode" class="fb-menu-item" role="menuitem" type="button">
+                <span id="fbPickMenuTitle" class="fb-menu-title">点选页面图片多选反馈</span>
+                <span id="fbPickMenuDesc" class="fb-menu-desc">点击木架上多只小鸟，用“；”隔开自动汇总到边缘浮窗</span>
+              </button>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -224,77 +243,45 @@
     </div>
   </div>
 
-  <!-- Modal 3: Inaccurate Bird Image Feedback (Online Doc Copy Helper) -->
-  <div id="feedbackModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="feedbackTitle">
-    <div class="modal-card modal-md">
-      <div class="modal-header">
-        <h2 id="feedbackTitle">反馈图片不准（在线协作文档）</h2>
-        <button class="modal-close" data-close="feedbackModal" type="button" aria-label="关闭">×</button>
+  <!-- Edge Floating Dock: In-Page Multi-Select Bird Feedback -->
+  <aside id="feedbackDock" class="feedback-dock hidden" aria-label="多选图片反馈浮窗">
+    <div class="fb-dock-header">
+      <div class="fb-dock-title-group">
+        <span class="fb-dock-dot" aria-hidden="true"></span>
+        <strong class="fb-dock-title">多选图片反馈</strong>
+        <span id="fbDockCount" class="fb-dock-count">已选 0 种</span>
       </div>
-      <div class="modal-body">
-        <div class="feedback-form">
-          <div class="fb-row">
-            <label for="fbBirdInput">鸟种名称：</label>
-            <input
-              id="fbBirdInput"
-              type="text"
-              list="fbBirdOptions"
-              class="text-input"
-              placeholder="输入或选择不准的鸟种中文名 / 学名（例如：棕颈犀鸟）"
-              autocomplete="off"
-            />
-            <datalist id="fbBirdOptions"></datalist>
-          </div>
-
-          <div class="fb-row">
-            <label for="fbReasonInput">不准说明：</label>
-            <input
-              id="fbReasonInput"
-              type="text"
-              class="text-input"
-              placeholder="可选：如羽色不对、画成别的鸟、形态怪异等"
-            />
-          </div>
-
-          <div class="quick-tags">
-            <span class="tag-label">快捷原因：</span>
-            <button class="tag-chip" type="button" data-reason="鸟种画错">鸟种画错</button>
-            <button class="tag-chip" type="button" data-reason="羽色/花纹不准">羽色/花纹不准</button>
-            <button class="tag-chip" type="button" data-reason="喙/体型比例异常">喙/体型比例异常</button>
-            <button class="tag-chip" type="button" data-reason="底座/裁切异常">底座/裁切异常</button>
-          </div>
-        </div>
-
-        <div class="fb-preview-section">
-          <div class="fb-preview-head">
-            <span>标准反馈文本（以“；”分隔，可直接粘贴到在线文档）：</span>
-            <span id="fbMatchBadge" class="fb-match-badge hidden"></span>
-          </div>
-          <div class="fb-preview-row">
-            <input
-              id="fbPreviewInput"
-              type="text"
-              class="text-input fb-preview-input"
-              readonly
-              placeholder="选择鸟种后自动生成，例如：棕颈犀鸟；Aceros_nipalensis"
-            />
-            <button id="btnCopyFeedback" class="btn btn-sm" type="button" disabled>仅复制</button>
-          </div>
-        </div>
-
-        <p class="form-note">
-          点击下方按钮将自动复制上述文本并在新标签页打开多人可编辑的在线反馈文档，直接粘贴添加即可；也可以不填写直接前往文档查看或编辑。
-        </p>
+      <div class="fb-dock-header-btns">
+        <button id="btnDockCollapse" class="fb-dock-icon-btn" type="button" title="收起或展开浮窗">收起</button>
+        <button id="btnDockClose" class="fb-dock-icon-btn fb-dock-exit" type="button" title="退出点选模式">退出</button>
       </div>
-      <div class="modal-footer feedback-footer">
-        <button class="btn" data-close="feedbackModal" type="button">关闭</button>
-        <div class="inline-btns">
-          <a id="btnOpenDocDirect" class="btn" href="https://f.wps.cn/g/12ppeDmk/" target="_blank" rel="noopener noreferrer">直接打开在线文档</a>
-          <button id="btnCopyAndOpenDoc" class="btn btn-primary" type="button">复制并前往在线文档</button>
+    </div>
+
+    <div id="fbDockBody" class="fb-dock-body">
+      <p class="fb-dock-tip">直接在木架上点击图片即可多选（再次点击取消），切换目或排序会保留已选。</p>
+      <div id="fbDockChips" class="fb-dock-chips hidden"></div>
+      <textarea
+        id="fbDockText"
+        class="fb-dock-textarea"
+        rows="3"
+        readonly
+        placeholder="点选小鸟后，鸟种名将以“；”隔开自动记录在这里…"
+      ></textarea>
+      <div class="fb-dock-actions">
+        <button id="btnDockClear" class="btn btn-sm btn-danger-soft" type="button" disabled>清空</button>
+        <div class="fb-dock-primary-btns">
+          <button id="btnDockCopy" class="btn btn-sm" type="button" disabled>复制</button>
+          <a
+            id="btnDockOpenDoc"
+            class="btn btn-sm btn-feedback-solid"
+            href="https://f.wps.cn/g/12ppeDmk/"
+            target="_blank"
+            rel="noopener noreferrer"
+          >直达文档</a>
         </div>
       </div>
     </div>
-  </div>
+  </aside>
 
   <!-- Toast Notification -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>

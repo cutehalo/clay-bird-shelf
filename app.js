@@ -198,8 +198,11 @@ const state = {
   rafId: null,
   repaintScheduled: false,
 
-  // Collaborative online feedback document URL (loaded from data/site_config.json)
+  // Collaborative online feedback doc + in-page multi-select pick mode
   feedbackDocUrl: DEFAULT_FEEDBACK_DOC_URL,
+  feedbackPickMode: false,
+  feedbackDockCollapsed: false,
+  feedbackSelected: [], // [{ key, cnName }]
 };
 
 const imagePool = new ImagePool(8);
@@ -273,16 +276,24 @@ const el = {
   exportProgress: document.getElementById("exportProgress"),
   btnConfirmExport: document.getElementById("btnConfirmExport"),
 
-  // Feedback modal (Online Doc Copy Helper)
-  feedbackModal: document.getElementById("feedbackModal"),
-  fbBirdInput: document.getElementById("fbBirdInput"),
-  fbBirdOptions: document.getElementById("fbBirdOptions"),
-  fbReasonInput: document.getElementById("fbReasonInput"),
-  fbMatchBadge: document.getElementById("fbMatchBadge"),
-  fbPreviewInput: document.getElementById("fbPreviewInput"),
-  btnCopyFeedback: document.getElementById("btnCopyFeedback"),
-  btnOpenDocDirect: document.getElementById("btnOpenDocDirect"),
-  btnCopyAndOpenDoc: document.getElementById("btnCopyAndOpenDoc"),
+  // Feedback split menu & edge multi-select dock
+  feedbackMenuWrap: document.getElementById("feedbackMenuWrap"),
+  feedbackMenu: document.getElementById("feedbackMenu"),
+  btnFeedbackDirectDoc: document.getElementById("btnFeedbackDirectDoc"),
+  btnFeedbackPickMode: document.getElementById("btnFeedbackPickMode"),
+  fbPickMenuTitle: document.getElementById("fbPickMenuTitle"),
+  fbPickMenuDesc: document.getElementById("fbPickMenuDesc"),
+
+  feedbackDock: document.getElementById("feedbackDock"),
+  fbDockCount: document.getElementById("fbDockCount"),
+  btnDockCollapse: document.getElementById("btnDockCollapse"),
+  btnDockClose: document.getElementById("btnDockClose"),
+  fbDockBody: document.getElementById("fbDockBody"),
+  fbDockChips: document.getElementById("fbDockChips"),
+  fbDockText: document.getElementById("fbDockText"),
+  btnDockClear: document.getElementById("btnDockClear"),
+  btnDockCopy: document.getElementById("btnDockCopy"),
+  btnDockOpenDoc: document.getElementById("btnDockOpenDoc"),
 };
 
 let toastTimer = null;
@@ -1097,7 +1108,57 @@ function renderScene(ctx, canvasW, canvasH, startRow, endRow, opts = {}) {
     }
   }
 
-  // ---- PASS 4: Foreground Baseline Guides, Selected Handle Frame, or Hover Card ----
+  // ---- PASS 4: Foreground Baseline Guides, Selected Handle Frame, Feedback Multi-Select Overlay, or Hover Card ----
+  if (!forExport && state.feedbackPickMode) {
+    for (const h of state.slotHits) {
+      const box = h.drawRect || h.slotRect;
+      if (!box) continue;
+      const pickIdx = getFeedbackPickIndex(h.sp);
+      if (pickIdx > 0) {
+        ctx.save();
+        const pad = 4;
+        const bx = box.x - pad;
+        const by = box.y - pad;
+        const bw = box.w + pad * 2;
+        const bh = box.h + pad * 2;
+        ctx.fillStyle = "rgba(200, 80, 50, 0.11)";
+        ctx.strokeStyle = "#C85032";
+        ctx.lineWidth = 2.2;
+        drawRoundedRectPath(ctx, bx, by, bw, bh, 8);
+        ctx.fill();
+        ctx.stroke();
+
+        // Numbered badge circle at top-right corner
+        const badgeR = 11;
+        const cx = Math.min(canvasW - badgeR - 4, bx + bw - 3);
+        const cy = Math.max(badgeR + 4, by + 3);
+        ctx.beginPath();
+        ctx.arc(cx, cy, badgeR, 0, Math.PI * 2);
+        ctx.fillStyle = "#C85032";
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = "#FFFFFF";
+        ctx.stroke();
+
+        ctx.fillStyle = "#FFFFFF";
+        ctx.font = '700 11px "PingFang SC", "Microsoft YaHei UI", sans-serif';
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(String(pickIdx), cx, cy + 0.5);
+        ctx.restore();
+      } else if (h.sp.id === state.hoveredId) {
+        ctx.save();
+        const pad = 4;
+        ctx.strokeStyle = "rgba(200, 80, 50, 0.65)";
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([5, 3]);
+        drawRoundedRectPath(ctx, box.x - pad, box.y - pad, box.w + pad * 2, box.h + pad * 2, 8);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+  }
+
   if (!forExport && state.editMode && state.showGuides) {
     for (const g of rowGeos) {
       ctx.save();
@@ -1187,7 +1248,18 @@ function paintHoverCard(ctx, birdRect, sp, canvasW) {
   if (sp.familyCn) taxParts.push(sp.familyCn);
   if (sp.sciName) taxParts.push(sp.sciName);
   const sub = taxParts.length > 0 ? taxParts.join(" · ") : (sp.model ? "预置粘土模型库" : "暂无对应模型");
-  const foot = "可在「位置微调模式」调整位置与缩放";
+  let foot = "可在「位置微调模式」调整位置与缩放";
+  let footColor = sp.collected ? "#2F6450" : "#9C7644";
+  if (state.feedbackPickMode) {
+    const pickIdx = getFeedbackPickIndex(sp);
+    if (pickIdx > 0) {
+      foot = `已加入反馈多选（第 ${pickIdx} 项）· 点击取消`;
+      footColor = "#B84226";
+    } else {
+      foot = "点击图片加入反馈多选浮窗";
+      footColor = "#9E472B";
+    }
+  }
 
   ctx.save();
   ctx.font = '700 13px "PingFang SC", "Microsoft YaHei UI", sans-serif';
@@ -1224,7 +1296,7 @@ function paintHoverCard(ctx, birdRect, sp, canvasW) {
   ctx.font = '400 11px "PingFang SC", "Microsoft YaHei UI", sans-serif';
   ctx.fillText(sub, cx + 12, cy + 35);
 
-  ctx.fillStyle = sp.collected ? "#2F6450" : "#9C7644";
+  ctx.fillStyle = footColor;
   ctx.fillText(foot, cx + 12, cy + 51);
   ctx.restore();
 }
@@ -1403,6 +1475,15 @@ el.canvas.addEventListener("pointerdown", (ev) => {
   if (ev.button !== 0) return;
   const pt = canvasCoordsFromEvent(ev);
 
+  if (state.feedbackPickMode) {
+    const hit = hitTestSpecies(pt);
+    if (hit) {
+      toggleFeedbackPick(hit.sp);
+      ev.preventDefault();
+    }
+    return;
+  }
+
   if (state.editMode) {
     const selSp = getSelectedSpecies();
     // 1. Outward corner scale handles
@@ -1514,9 +1595,9 @@ el.canvas.addEventListener("pointermove", (ev) => {
 
   const hit = hitTestSpecies(pt);
   const newId = hit ? hit.sp.id : null;
+  el.canvas.style.cursor = state.feedbackPickMode && hit ? "pointer" : "default";
   if (newId !== state.hoveredId) {
     state.hoveredId = newId;
-    el.canvas.style.cursor = "default";
     ensureHoverAnimating();
   }
 });
@@ -1573,15 +1654,25 @@ el.canvas.addEventListener(
 
 // Keyboard pixel nudging in Edit Mode
 window.addEventListener("keydown", (ev) => {
-  if (!state.editMode) return;
   const tag = (document.activeElement && document.activeElement.tagName) || "";
   if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
   if (!el.checklistModal.classList.contains("hidden") || !el.exportModal.classList.contains("hidden")) return;
 
   if (ev.key === "Escape") {
-    setEditMode(false);
-    return;
+    if (!el.feedbackMenu.classList.contains("hidden")) {
+      closeFeedbackMenu();
+      return;
+    }
+    if (state.feedbackPickMode) {
+      setFeedbackPickMode(false);
+      return;
+    }
+    if (state.editMode) {
+      setEditMode(false);
+      return;
+    }
   }
+  if (!state.editMode) return;
   const sp = getSelectedSpecies();
   if (!sp) return;
 
@@ -1634,6 +1725,9 @@ function updateBadges() {
 }
 
 function setEditMode(enabled) {
+  if (enabled && state.feedbackPickMode) {
+    setFeedbackPickMode(false);
+  }
   state.editMode = enabled;
   state.dragging = false;
   state.dragSpecies = null;
@@ -2069,64 +2163,128 @@ el.btnConfirmExport.addEventListener("click", async () => {
   }
 });
 
-// ---- Modal 3: Inaccurate Image Feedback (Online Doc Copy Helper) ----
+// ---- Feedback Dual Mode: Direct Online Doc & In-Page Multi-Select Floating Dock ----
 
-function populateFeedbackDatalist() {
-  el.fbBirdOptions.innerHTML = "";
-  const frag = document.createDocumentFragment();
-  for (const m of state.manifestModels) {
-    const opt = document.createElement("option");
-    opt.value = m.cn || m.name;
-    if (m.cn && m.cn !== m.name) {
-      opt.label = `${m.cn} (${m.name.replace(/_/g, " ")})`;
-    }
-    frag.appendChild(opt);
-  }
-  el.fbBirdOptions.appendChild(frag);
+function feedbackKeyFor(sp) {
+  if (!sp) return "";
+  return (sp.model && sp.model.name) ? sp.model.name : sp.cnName;
 }
 
-function buildFeedbackFormattedLine() {
-  const rawBird = el.fbBirdInput.value.trim();
-  const reason = el.fbReasonInput.value.trim();
-  if (!rawBird && !reason) {
-    return { text: "", matched: null };
-  }
-  const matched = rawBird ? matchModelByQuery(rawBird) : null;
-  const parts = [];
-  if (matched) {
-    if (matched.cn && matched.cn !== matched.name) {
-      parts.push(matched.cn, matched.name);
-    } else {
-      parts.push(matched.cn || matched.name);
-    }
-  } else if (rawBird) {
-    parts.push(rawBird);
-  }
-  if (reason) {
-    parts.push(reason);
-  }
-  return { text: parts.join("；"), matched };
+function getFeedbackPickIndex(sp) {
+  const key = feedbackKeyFor(sp);
+  if (!key) return 0;
+  const idx = state.feedbackSelected.findIndex((item) => item.key === key);
+  return idx >= 0 ? idx + 1 : 0;
 }
 
-function updateFeedbackPreview() {
-  const { text, matched } = buildFeedbackFormattedLine();
-  el.fbPreviewInput.value = text;
-  el.btnCopyFeedback.disabled = !text;
-
-  if (matched && matched.cn && matched.cn !== matched.name) {
-    el.fbMatchBadge.textContent = `已匹配库内模型：${matched.name}`;
-    el.fbMatchBadge.classList.remove("hidden");
-  } else {
-    el.fbMatchBadge.textContent = "";
-    el.fbMatchBadge.classList.add("hidden");
-  }
-
-  el.btnCopyAndOpenDoc.textContent = text ? "复制并前往在线文档" : "前往在线文档";
+function getFeedbackJoinedNames() {
+  return state.feedbackSelected.map((item) => item.cnName).join("；");
 }
 
 function syncFeedbackDocLinks() {
   const url = state.feedbackDocUrl || DEFAULT_FEEDBACK_DOC_URL;
-  el.btnOpenDocDirect.href = url;
+  el.btnFeedbackDirectDoc.href = url;
+  el.btnDockOpenDoc.href = url;
+}
+
+function openFeedbackMenu() {
+  syncFeedbackDocLinks();
+  el.feedbackMenu.classList.remove("hidden");
+  el.btnFeedback.setAttribute("aria-expanded", "true");
+}
+
+function closeFeedbackMenu() {
+  el.feedbackMenu.classList.add("hidden");
+  el.btnFeedback.setAttribute("aria-expanded", "false");
+}
+
+function renderFeedbackDock() {
+  const list = state.feedbackSelected;
+  const n = list.length;
+  const joined = getFeedbackJoinedNames();
+
+  el.fbDockCount.textContent = `已选 ${n} 种`;
+  el.fbDockText.value = joined;
+  el.btnDockCopy.disabled = n === 0;
+  el.btnDockClear.disabled = n === 0;
+
+  el.fbDockChips.innerHTML = "";
+  if (n > 0) {
+    el.fbDockChips.classList.remove("hidden");
+    const frag = document.createDocumentFragment();
+    for (const item of list) {
+      const chip = document.createElement("span");
+      chip.className = "fb-dock-chip";
+      const label = document.createElement("span");
+      label.textContent = item.cnName;
+      const rmBtn = document.createElement("button");
+      rmBtn.type = "button";
+      rmBtn.className = "fb-dock-chip-rm";
+      rmBtn.setAttribute("aria-label", `移除 ${item.cnName}`);
+      rmBtn.textContent = "×";
+      rmBtn.addEventListener("click", () => removeFeedbackKey(item.key));
+      chip.appendChild(label);
+      chip.appendChild(rmBtn);
+      frag.appendChild(chip);
+    }
+    el.fbDockChips.appendChild(frag);
+  } else {
+    el.fbDockChips.classList.add("hidden");
+  }
+
+  el.feedbackDock.classList.toggle("collapsed", state.feedbackDockCollapsed);
+  el.fbDockBody.classList.toggle("hidden", state.feedbackDockCollapsed);
+  el.btnDockCollapse.textContent = state.feedbackDockCollapsed ? "展开" : "收起";
+}
+
+function setFeedbackPickMode(enabled) {
+  if (enabled && state.editMode) {
+    setEditMode(false);
+  }
+  state.feedbackPickMode = enabled;
+  el.btnFeedback.classList.toggle("active", enabled);
+  el.btnFeedback.textContent = enabled ? "点选反馈中 ▾" : "反馈图片不准 ▾";
+  el.fbPickMenuTitle.textContent = enabled ? "退出页面图片多选模式" : "点选页面图片多选反馈";
+  el.fbPickMenuDesc.textContent = enabled
+    ? "关闭右下角多选浮窗，恢复普通浏览模式"
+    : "点击木架上多只小鸟，用“；”隔开自动汇总到边缘浮窗";
+
+  el.feedbackDock.classList.toggle("hidden", !enabled);
+  el.viewport.classList.toggle("has-fb-dock", enabled);
+  if (enabled) {
+    state.feedbackDockCollapsed = false;
+    syncFeedbackDocLinks();
+    renderFeedbackDock();
+    el.hintLabel.textContent =
+      "图片多选反馈模式：直接点击木架上的小鸟图片可多选（再次点击取消），右下角浮窗自动以“；”汇总，可一键复制或直达在线文档（按 Esc 退出）";
+  } else {
+    el.canvas.style.cursor = "default";
+    el.hintLabel.textContent =
+      "提示：点击「按名录生成」粘贴鸟名即可一键摆上架子 · 开启「位置微调模式」可配合参考线拖拽对齐并导出 clay_offsets.json · 点击「导出图片」生成高清长图";
+  }
+  schedulePaint();
+}
+
+function toggleFeedbackPick(sp) {
+  const key = feedbackKeyFor(sp);
+  if (!key) return;
+  const idx = state.feedbackSelected.findIndex((item) => item.key === key);
+  if (idx >= 0) {
+    state.feedbackSelected.splice(idx, 1);
+  } else {
+    state.feedbackSelected.push({ key, cnName: sp.cnName });
+  }
+  renderFeedbackDock();
+  schedulePaint();
+}
+
+function removeFeedbackKey(key) {
+  const idx = state.feedbackSelected.findIndex((item) => item.key === key);
+  if (idx >= 0) {
+    state.feedbackSelected.splice(idx, 1);
+    renderFeedbackDock();
+    schedulePaint();
+  }
 }
 
 async function copyTextSafe(text) {
@@ -2136,8 +2294,8 @@ async function copyTextSafe(text) {
     return true;
   } catch (_) {
     try {
-      el.fbPreviewInput.focus();
-      el.fbPreviewInput.select();
+      el.fbDockText.focus();
+      el.fbDockText.select();
       return document.execCommand("copy");
     } catch (_) {
       return false;
@@ -2145,62 +2303,62 @@ async function copyTextSafe(text) {
   }
 }
 
-el.btnFeedback.addEventListener("click", () => {
-  // Pre-fill selected bird if user is currently in Edit Mode
-  const sel = getSelectedSpecies();
-  if (sel && !el.fbBirdInput.value.trim()) {
-    el.fbBirdInput.value = sel.cnName;
-  }
-  syncFeedbackDocLinks();
-  updateFeedbackPreview();
-  openModal(el.feedbackModal);
-  el.fbBirdInput.focus();
-});
-
-el.fbBirdInput.addEventListener("input", updateFeedbackPreview);
-el.fbReasonInput.addEventListener("input", updateFeedbackPreview);
-
-el.fbBirdInput.addEventListener("keydown", (ev) => {
-  if (ev.key === "Enter") {
-    ev.preventDefault();
-    el.fbReasonInput.focus();
-  }
-});
-
-el.fbReasonInput.addEventListener("keydown", (ev) => {
-  if (ev.key === "Enter") {
-    ev.preventDefault();
-    el.btnCopyAndOpenDoc.click();
-  }
-});
-
-document.querySelectorAll(".tag-chip[data-reason]").forEach((chip) => {
-  chip.addEventListener("click", () => {
-    const r = chip.getAttribute("data-reason") || "";
-    const cur = el.fbReasonInput.value.trim();
-    el.fbReasonInput.value = cur && !cur.includes(r) ? `${cur}、${r}` : r;
-    updateFeedbackPreview();
-    el.fbReasonInput.focus();
-  });
-});
-
-el.btnCopyFeedback.addEventListener("click", async () => {
-  const { text } = buildFeedbackFormattedLine();
-  if (!text) return;
-  const ok = await copyTextSafe(text);
-  showToast(ok ? `已复制：${text}` : "浏览器未授权剪贴板，请手动选中复制");
-});
-
-el.btnCopyAndOpenDoc.addEventListener("click", async () => {
-  const { text } = buildFeedbackFormattedLine();
-  const url = state.feedbackDocUrl || DEFAULT_FEEDBACK_DOC_URL;
-  if (text) {
-    const ok = await copyTextSafe(text);
-    showToast(ok ? "已复制反馈文本，正在打开在线文档，直接粘贴即可" : "正在打开在线文档（请手动复制文本框内容）");
+el.btnFeedback.addEventListener("click", (ev) => {
+  ev.stopPropagation();
+  if (el.feedbackMenu.classList.contains("hidden")) {
+    openFeedbackMenu();
   } else {
-    showToast("正在打开在线反馈文档");
+    closeFeedbackMenu();
   }
-  window.open(url, "_blank", "noopener,noreferrer");
+});
+
+document.addEventListener("click", (ev) => {
+  if (!el.feedbackMenu.classList.contains("hidden") && !el.feedbackMenuWrap.contains(ev.target)) {
+    closeFeedbackMenu();
+  }
+});
+
+el.btnFeedbackDirectDoc.addEventListener("click", () => {
+  closeFeedbackMenu();
+});
+
+el.btnFeedbackPickMode.addEventListener("click", () => {
+  closeFeedbackMenu();
+  setFeedbackPickMode(!state.feedbackPickMode);
+});
+
+el.btnDockCollapse.addEventListener("click", () => {
+  state.feedbackDockCollapsed = !state.feedbackDockCollapsed;
+  renderFeedbackDock();
+});
+
+el.btnDockClose.addEventListener("click", () => {
+  setFeedbackPickMode(false);
+});
+
+el.btnDockClear.addEventListener("click", () => {
+  if (state.feedbackSelected.length === 0) return;
+  state.feedbackSelected = [];
+  renderFeedbackDock();
+  schedulePaint();
+  showToast("已清空多选鸟种");
+});
+
+el.btnDockCopy.addEventListener("click", async () => {
+  const joined = getFeedbackJoinedNames();
+  if (!joined) return;
+  const ok = await copyTextSafe(joined);
+  showToast(ok ? `已复制 ${state.feedbackSelected.length} 种鸟名（以“；”隔开）` : "浏览器未授权剪贴板，请手动选中复制");
+});
+
+el.btnDockOpenDoc.addEventListener("click", async () => {
+  const joined = getFeedbackJoinedNames();
+  if (joined) {
+    const ok = await copyTextSafe(joined);
+    if (ok) {
+      showToast(`已自动复制 ${state.feedbackSelected.length} 种鸟名，正在打开在线文档`);
+    }
+  }
 });
 
 // ---- Bootstrapping ----
@@ -2287,7 +2445,6 @@ async function init() {
     }
 
     indexLibrary();
-    populateFeedbackDatalist();
     showEntireLibrary();
 
     if (state.manifestModels.length === 1) {
